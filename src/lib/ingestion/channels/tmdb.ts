@@ -33,6 +33,23 @@ export interface TmdbReleaseDateEntry {
   type?: number; // 1=Premiere, 2=Limited, 3=Theatrical, 4=Digital, 5=Physical, 6=TV
 }
 
+export interface TmdbVideoEntry {
+  key?: string;
+  name?: string;
+  site?: string;
+  type?: string;
+  official?: boolean;
+  iso_639_1?: string;
+}
+
+export interface TmdbTrailerInfo {
+  key: string;
+  name: string;
+  url: string;
+  embedUrl: string;
+  official: boolean;
+}
+
 export interface TmdbMovieDetail extends TmdbMovieResult {
   runtime?: number | null;
   genres?: Array<{ id?: number; name?: string }>;
@@ -50,6 +67,9 @@ export interface TmdbMovieDetail extends TmdbMovieResult {
   images?: {
     backdrops?: Array<{ file_path?: string | null }>;
     posters?: Array<{ file_path?: string | null }>;
+  };
+  videos?: {
+    results?: TmdbVideoEntry[];
   };
 }
 
@@ -71,6 +91,9 @@ export interface TmdbTvDetail extends TmdbTvResult {
   images?: {
     backdrops?: Array<{ file_path?: string | null }>;
     posters?: Array<{ file_path?: string | null }>;
+  };
+  videos?: {
+    results?: TmdbVideoEntry[];
   };
 }
 
@@ -109,6 +132,48 @@ const RELEASE_TYPE_LABELS: Readonly<Record<number, string>> = {
 };
 
 const TARGET_REGIONS = ['AU', 'US', 'JP', 'GB'] as const;
+
+const YOUTUBE_KEY_RE = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Selects the best official YouTube trailer (or teaser fallback) from TMDB's `videos` payload.
+ * Returns null if no valid 11-char YouTube key is present.
+ */
+export function pickBestYouTubeTrailer(
+  videos?: TmdbVideoEntry[]
+): TmdbTrailerInfo | null {
+  if (!videos || videos.length === 0) return null;
+
+  const candidates = videos.filter(
+    (v): v is TmdbVideoEntry & { key: string } =>
+      v.site === 'YouTube' &&
+      typeof v.key === 'string' &&
+      YOUTUBE_KEY_RE.test(v.key.trim()) &&
+      (v.type === 'Trailer' || v.type === 'Teaser')
+  );
+
+  if (candidates.length === 0) return null;
+
+  const score = (v: TmdbVideoEntry): number => {
+    let total = 0;
+    if (v.type === 'Trailer') total += 10;
+    else if (v.type === 'Teaser') total += 5;
+    if (v.official) total += 4;
+    if (v.iso_639_1 === 'en' || !v.iso_639_1) total += 2;
+    return total;
+  };
+
+  const best = [...candidates].sort((a, b) => score(b) - score(a))[0];
+  const key = best.key.trim();
+
+  return {
+    key,
+    name: best.name?.trim() || 'Official Trailer',
+    url: `https://www.youtube.com/watch?v=${key}`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${key}`,
+    official: Boolean(best.official),
+  };
+}
 
 export function buildTmdbImageUrl(
   path: string | null | undefined,
@@ -235,6 +300,7 @@ export function mapTmdbMovieToRecord(
     'TMDB Reference';
   const imdbId = detail?.external_ids?.imdb_id?.trim() || null;
   const wikidataQid = detail?.external_ids?.wikidata_id?.trim() || null;
+  const trailer = pickBestYouTubeTrailer(detail?.videos?.results);
 
   return {
     sourceName: 'TMDB',
@@ -257,6 +323,9 @@ export function mapTmdbMovieToRecord(
       releaseDate,
       runtimeMinutes: detail?.runtime ?? null,
       auCertification,
+      trailerYouTubeKey: trailer?.key ?? null,
+      trailerTitle: trailer?.name ?? null,
+      trailerUrl: trailer?.url ?? null,
       region: 'AU / Region B',
       imageUrl: posterUrl,
       imageKind: posterUrl ? 'poster' : null,
@@ -308,6 +377,7 @@ export function mapTmdbTvToRecord(
     detail?.networks?.find((n) => n.name?.trim())?.name?.trim() ?? 'TMDB Reference';
   const imdbId = detail?.external_ids?.imdb_id?.trim() || null;
   const wikidataQid = detail?.external_ids?.wikidata_id?.trim() || null;
+  const trailer = pickBestYouTubeTrailer(detail?.videos?.results);
 
   return {
     sourceName: 'TMDB',
@@ -331,6 +401,9 @@ export function mapTmdbTvToRecord(
       seasons: detail?.number_of_seasons ?? null,
       episodes: detail?.number_of_episodes ?? null,
       auCertification,
+      trailerYouTubeKey: trailer?.key ?? null,
+      trailerTitle: trailer?.name ?? null,
+      trailerUrl: trailer?.url ?? null,
       region: 'AU / Region B',
       imageUrl: posterUrl,
       imageKind: posterUrl ? 'poster' : null,
@@ -366,7 +439,7 @@ export async function fetchTmdbMovieDetail(
   if (!apiKey) return null;
   const req = buildTmdbRequest(`/movie/${tmdbId}`, apiKey, {
     language: 'en-AU',
-    append_to_response: 'release_dates,alternative_titles,images,external_ids',
+    append_to_response: 'release_dates,alternative_titles,images,external_ids,videos',
     include_image_language: 'en,null',
   });
   const response = await fetch(req.url, { headers: req.headers });
@@ -381,7 +454,7 @@ export async function fetchTmdbTvDetail(
   if (!apiKey) return null;
   const req = buildTmdbRequest(`/tv/${tmdbId}`, apiKey, {
     language: 'en-AU',
-    append_to_response: 'content_ratings,alternative_titles,images,external_ids',
+    append_to_response: 'content_ratings,alternative_titles,images,external_ids,videos',
     include_image_language: 'en,null',
   });
   const response = await fetch(req.url, { headers: req.headers });

@@ -21,6 +21,7 @@ import {
 import { getCachedItemDetail } from '@/lib/cache/catalogueCache';
 import ItemCard from '@/components/catalogue/ItemCard';
 import ItemImageGallery from '@/components/catalogue/ItemImageGallery';
+import TrailerEmbed from '@/components/catalogue/TrailerEmbed';
 import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 import { MarketRangeGauge, SalesPriceSparkline } from '@/components/marketplace/PriceVisuals';
 import CollectionActionButtons from '@/components/common/CollectionActionButtons';
@@ -51,6 +52,13 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
     listings.some((entry) => entry.listing.isMockData) ||
     completedSales.some((sale) => sale.isMockData);
   const pricingBadgeLabel = hasMockPricing ? 'Includes Mock Data' : 'Verified Market Records';
+
+  const rawAttrs = item.categoryAttributes as Record<string, unknown>;
+  const trailerYouTubeKey =
+    typeof rawAttrs.trailerYouTubeKey === 'string' ? rawAttrs.trailerYouTubeKey : null;
+  const trailerTitle =
+    typeof rawAttrs.trailerTitle === 'string' ? rawAttrs.trailerTitle : undefined;
+  const hiddenSpecKeys = new Set(['trailerYouTubeKey', 'trailerTitle', 'trailerUrl']);
 
   const lowestAskingPrice =
     listings.length > 0
@@ -118,11 +126,13 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
                   <Stack spacing={0.75}>
                     <Typography variant="body2"><strong>Release Year:</strong> {item.releaseYear}</Typography>
                     <Typography variant="body2"><strong>Region:</strong> {item.region}</Typography>
-                    {Object.entries(item.categoryAttributes).map(([key, value]) => (
-                      <Typography key={key} variant="body2">
-                        <strong>{formatAttributeLabel(key)}:</strong> {formatAttributeValue(value)}
-                      </Typography>
-                    ))}
+                    {Object.entries(item.categoryAttributes)
+                      .filter(([key]) => !hiddenSpecKeys.has(key))
+                      .map(([key, value]) => (
+                        <Typography key={key} variant="body2">
+                          <strong>{formatAttributeLabel(key)}:</strong> {formatAttributeValue(value)}
+                        </Typography>
+                      ))}
                   </Stack>
                 </Grid>
 
@@ -210,6 +220,15 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
           </Grid>
         </Grid>
       </Paper>
+
+      {item.category === 'movies-tv' && trailerYouTubeKey && (
+        <TrailerEmbed
+          youtubeKey={trailerYouTubeKey}
+          title={trailerTitle}
+          itemName={item.name}
+          fallbackBackdropUrl={item.images.find((u) => u.includes('w1280'))}
+        />
+      )}
 
       <Stack
         direction={{ xs: 'column', sm: 'row' }}

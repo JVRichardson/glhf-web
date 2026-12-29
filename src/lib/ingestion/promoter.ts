@@ -139,6 +139,9 @@ function buildCategoryAttributes(
     'seasons',
     'episodes',
     'players',
+    'trailerYouTubeKey',
+    'trailerTitle',
+    'trailerUrl',
     'license',
   ]) {
     const value = payload[key];

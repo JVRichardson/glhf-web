@@ -3,6 +3,7 @@ import {
   extractTmdbReleaseVariants,
   fetchTmdbMovieDetail,
   fetchTmdbTvDetail,
+  pickBestYouTubeTrailer,
   searchTmdbMoviesRaw,
   searchTmdbTvRaw,
   buildTmdbImageUrl,
@@ -140,6 +141,8 @@ export const tmdbEnrichmentAdapter: EnrichmentAdapter = {
         detail
       );
 
+      const trailer = pickBestYouTubeTrailer(detail.videos?.results);
+
       return {
         sourceId: 'tmdb',
         sourceName: 'TMDB',
@@ -152,6 +155,9 @@ export const tmdbEnrichmentAdapter: EnrichmentAdapter = {
           auCertification: auCert,
           seasons: detail.number_of_seasons ?? undefined,
           episodes: detail.number_of_episodes ?? undefined,
+          trailerYouTubeKey: trailer?.key ?? undefined,
+          trailerTitle: trailer?.name ?? undefined,
+          trailerUrl: trailer?.url ?? undefined,
         },
         identifiers,
         images,
@@ -186,6 +192,8 @@ export const tmdbEnrichmentAdapter: EnrichmentAdapter = {
       detail
     );
 
+    const trailer = pickBestYouTubeTrailer(detail.videos?.results);
+
     return {
       sourceId: 'tmdb',
       sourceName: 'TMDB',
@@ -197,6 +205,9 @@ export const tmdbEnrichmentAdapter: EnrichmentAdapter = {
         wikidataQid: detail.external_ids?.wikidata_id ?? undefined,
         runtimeMinutes: detail.runtime ?? undefined,
         auCertification: auCertification ?? undefined,
+        trailerYouTubeKey: trailer?.key ?? undefined,
+        trailerTitle: trailer?.name ?? undefined,
+        trailerUrl: trailer?.url ?? undefined,
         alternativeNames,
       },
       identifiers,

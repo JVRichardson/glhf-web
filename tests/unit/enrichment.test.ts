@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { mapIgdbGameToRecord } from '@/lib/ingestion/channels/igdb';
 import { mapTheGamesDbGameToRecord } from '@/lib/ingestion/channels/theGamesDb';
-import { mapTmdbMovieToRecord, mapTmdbTvToRecord } from '@/lib/ingestion/channels/tmdb';
+import {
+  mapTmdbMovieToRecord,
+  mapTmdbTvToRecord,
+  pickBestYouTubeTrailer,
+} from '@/lib/ingestion/channels/tmdb';
 import {
   extractWikipediaTitleFromUrl,
   mapWikipediaSummaryToRecord,
@@ -64,6 +68,30 @@ describe('enrichment channels and non-destructive merging', () => {
     expect(record?.rawPayload.auCertification).toBe('M');
     expect((record?.rawPayload.variants as unknown[]).length).toBe(2);
     expect((record?.rawPayload.galleryImages as string[]).length).toBe(4);
+  });
+
+  it('picks the best valid official YouTube trailer and rejects invalid keys or non-YouTube sites', () => {
+    const chosen = pickBestYouTubeTrailer([
+      { site: 'Vimeo', key: '12345678901', type: 'Trailer', official: true },
+      { site: 'YouTube', key: 'bad-key', type: 'Trailer', official: true },
+      { site: 'YouTube', key: 'aaaaaaaaaaa', type: 'Teaser', official: true },
+      { site: 'YouTube', key: 'bbbbbbbbbbb', type: 'Trailer', official: false },
+      { site: 'YouTube', key: 'dQw4w9WgXcQ', type: 'Trailer', official: true, name: 'Official Trailer' },
+    ]);
+
+    expect(chosen).toEqual({
+      key: 'dQw4w9WgXcQ',
+      name: 'Official Trailer',
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+      official: true,
+    });
+
+    expect(
+      pickBestYouTubeTrailer([
+        { site: 'YouTube', key: 'javascript:1', type: 'Trailer', official: true },
+      ])
+    ).toBeNull();
   });
 
   it('maps TMDB TV shows cleanly with seasons and AU content rating', () => {
