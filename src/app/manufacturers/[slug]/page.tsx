@@ -10,7 +10,7 @@ import {
   Grid,
   Button,
 } from '@mui/material';
-import { entityDirectoryService } from '@/services/entities/entityDirectoryService';
+import { getCachedManufacturerDetail } from '@/lib/cache/catalogueCache';
 import ItemCard from '@/components/catalogue/ItemCard';
 import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 
@@ -20,7 +20,7 @@ interface ManufacturerDetailPageProps {
 
 async function ManufacturerDetailContent({ params }: ManufacturerDetailPageProps) {
   const { slug } = await params;
-  const bundle = await entityDirectoryService.getManufacturerDetailBySlug(slug);
+  const bundle = await getCachedManufacturerDetail(slug);
 
   if (!bundle) {
     notFound();

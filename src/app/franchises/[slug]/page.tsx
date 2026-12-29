@@ -12,7 +12,7 @@ import {
   Divider,
   Box,
 } from '@mui/material';
-import { franchiseService } from '@/services/franchises/franchiseService';
+import { getCachedFranchiseHub } from '@/lib/cache/catalogueCache';
 import FranchiseNodeGraph from "@/components/catalogue/FranchiseNodeGraph";
 import ItemCard from '@/components/catalogue/ItemCard';
 import { DetailHeaderSkeleton } from "@/components/common/SkeletonLoaders";
@@ -25,7 +25,7 @@ interface FranchiseHubPageProps {
 
 async function FranchiseHubContent({ params }: FranchiseHubPageProps) {
   const { slug } = await params;
-  const bundle = await franchiseService.getFranchiseHubBySlug(slug);
+  const bundle = await getCachedFranchiseHub(slug);
 
   if (!bundle) {
     notFound();
@@ -39,10 +39,15 @@ async function FranchiseHubContent({ params }: FranchiseHubPageProps) {
   return (
     <>
       <Paper variant="outlined" sx={{ p: 4, mb: 4 }}>
-        <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
+        <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.5 }}>
           <Chip label="Franchise Hub" color="primary" size="small" />
           <Chip label={`${totalItemsCount} Cross-Category Items`} variant="outlined" size="small" />
-          <Chip label="Mock Data" color="warning" variant="outlined" size="small" />
+          <Chip
+            label={franchise.isMockData ? 'Mock Data' : 'Verified Hub'}
+            color={franchise.isMockData ? 'warning' : 'success'}
+            variant="outlined"
+            size="small"
+          />
         </Stack>
 
         <Typography variant="h3" component="h1" gutterBottom sx={{ fontWeight: 700, fontSize: { xs: '1.8rem', md: '2.4rem' } }}>

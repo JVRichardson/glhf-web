@@ -111,6 +111,48 @@ export const mockCollectiblesRepository: CollectiblesRepository = {
     return characters.filter((c) => idSet.has(c.id));
   },
 
+  async getCharactersByFranchiseId(franchiseId: string): Promise<Character[]> {
+    return characters.filter((c) => c.franchiseIds.includes(franchiseId));
+  },
+
+  async getFranchiseItemCounts(): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const item of items) {
+      for (const fId of item.franchiseIds) {
+        counts[fId] = (counts[fId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  },
+
+  async getCharacterItemCounts(): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const item of items) {
+      for (const cId of item.characterIds) {
+        counts[cId] = (counts[cId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  },
+
+  async getManufacturerItemCounts(): Promise<
+    Record<string, { count: number; subcategories: string[] }>
+  > {
+    const map: Record<string, { count: number; subSet: Set<string> }> = {};
+    for (const item of items) {
+      if (!map[item.manufacturerId]) {
+        map[item.manufacturerId] = { count: 0, subSet: new Set() };
+      }
+      map[item.manufacturerId].count += 1;
+      map[item.manufacturerId].subSet.add(item.subcategory);
+    }
+    const result: Record<string, { count: number; subcategories: string[] }> = {};
+    for (const [id, entry] of Object.entries(map)) {
+      result[id] = { count: entry.count, subcategories: Array.from(entry.subSet) };
+    }
+    return result;
+  },
+
   async getManufacturerById(id: string): Promise<Manufacturer | null> {
     return manufacturers.find((m) => m.id === id) ?? null;
   },
@@ -163,6 +205,9 @@ export const mockCollectiblesRepository: CollectiblesRepository = {
         return false;
       }
       if (params.franchiseId && !item.franchiseIds.includes(params.franchiseId)) {
+        return false;
+      }
+      if (params.characterId && !item.characterIds.includes(params.characterId)) {
         return false;
       }
       if (params.manufacturerId && item.manufacturerId !== params.manufacturerId) {

@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { Container, Typography, Grid, Card, CardContent, CardActions, Button, Chip } from '@mui/material';
-import { franchiseService } from '@/services/franchises/franchiseService';
+import { getCachedFranchisesWithCounts } from '@/lib/cache/catalogueCache';
 import { CatalogueGridSkeleton } from '@/components/common/SkeletonLoaders';
 
 async function FranchisesGrid() {
-  const franchisesWithCounts = await franchiseService.getAllFranchisesWithCounts();
+  const franchisesWithCounts = await getCachedFranchisesWithCounts();
 
   return (
     <Grid container spacing={3}>

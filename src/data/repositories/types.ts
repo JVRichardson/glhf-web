@@ -19,6 +19,7 @@ export interface ItemSearchParams {
   query?: string;
   category?: CategorySlug | 'all';
   franchiseId?: string;
+  characterId?: string;
   manufacturerId?: string;
   yearFrom?: number;
   yearTo?: number;
@@ -66,8 +67,12 @@ export interface CollectiblesRepository {
   searchFranchisesByName(query: string, limit?: number): Promise<Franchise[]>;
   getFranchisesByIds(ids: string[]): Promise<Franchise[]>;
   getCharactersByIds(ids: string[]): Promise<Character[]>;
+  getCharactersByFranchiseId(franchiseId: string): Promise<Character[]>;
   getManufacturerById(id: string): Promise<Manufacturer | null>;
   getRetailersByIds(ids: string[]): Promise<Retailer[]>;
+  getFranchiseItemCounts(): Promise<Record<string, number>>;
+  getCharacterItemCounts(): Promise<Record<string, number>>;
+  getManufacturerItemCounts(): Promise<Record<string, { count: number; subcategories: string[] }>>;
 
   getItemBySlug(slug: string): Promise<CollectibleItem | null>;
   getItemsByIds(ids: string[]): Promise<CollectibleItem[]>;

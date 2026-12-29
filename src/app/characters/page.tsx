@@ -12,11 +12,11 @@ import {
   Stack,
 } from '@mui/material';
 import PersonOutlineIcon from '@mui/icons-material/Person';
-import { entityDirectoryService } from '@/services/entities/entityDirectoryService';
+import { getCachedCharactersWithContext } from '@/lib/cache/catalogueCache';
 import { CatalogueGridSkeleton } from '@/components/common/SkeletonLoaders';
 
 async function CharactersGrid() {
-  const characters = await entityDirectoryService.getAllCharactersWithContext();
+  const characters = await getCachedCharactersWithContext();
 
   return (
     <Grid container spacing={3}>

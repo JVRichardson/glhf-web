@@ -32,8 +32,13 @@ export const collectiblesRepository: CollectiblesRepository = {
   searchFranchisesByName: (query, limit) => resolveRepository().searchFranchisesByName(query, limit),
   getFranchisesByIds: (ids) => resolveRepository().getFranchisesByIds(ids),
   getCharactersByIds: (ids) => resolveRepository().getCharactersByIds(ids),
+  getCharactersByFranchiseId: (franchiseId) =>
+    resolveRepository().getCharactersByFranchiseId(franchiseId),
   getManufacturerById: (id) => resolveRepository().getManufacturerById(id),
   getRetailersByIds: (ids) => resolveRepository().getRetailersByIds(ids),
+  getFranchiseItemCounts: () => resolveRepository().getFranchiseItemCounts(),
+  getCharacterItemCounts: () => resolveRepository().getCharacterItemCounts(),
+  getManufacturerItemCounts: () => resolveRepository().getManufacturerItemCounts(),
   getItemBySlug: (slug) => resolveRepository().getItemBySlug(slug),
   getItemsByIds: (ids) => resolveRepository().getItemsByIds(ids),
   getFranchiseBySlug: (slug) => resolveRepository().getFranchiseBySlug(slug),

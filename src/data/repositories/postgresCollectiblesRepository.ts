@@ -451,6 +451,68 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
     }));
   },
 
+  async getCharactersByFranchiseId(franchiseId: string): Promise<Character[]> {
+    const db = getDb();
+    const links = await db
+      .select({ characterId: characterFranchises.characterId })
+      .from(characterFranchises)
+      .where(eq(characterFranchises.franchiseId, franchiseId));
+    if (links.length === 0) return [];
+    return this.getCharactersByIds(links.map((l) => l.characterId));
+  },
+
+  async getFranchiseItemCounts(): Promise<Record<string, number>> {
+    const db = getDb();
+    const rows = await db
+      .select({
+        franchiseId: itemFranchises.franchiseId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(itemFranchises)
+      .groupBy(itemFranchises.franchiseId);
+    const counts: Record<string, number> = {};
+    for (const row of rows) counts[row.franchiseId] = row.count;
+    return counts;
+  },
+
+  async getCharacterItemCounts(): Promise<Record<string, number>> {
+    const db = getDb();
+    const rows = await db
+      .select({
+        characterId: itemCharacters.characterId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(itemCharacters)
+      .groupBy(itemCharacters.characterId);
+    const counts: Record<string, number> = {};
+    for (const row of rows) counts[row.characterId] = row.count;
+    return counts;
+  },
+
+  async getManufacturerItemCounts(): Promise<
+    Record<string, { count: number; subcategories: string[] }>
+  > {
+    const db = getDb();
+    const rows = await db
+      .select({
+        manufacturerId: items.manufacturerId,
+        subcategory: items.subcategory,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(items)
+      .groupBy(items.manufacturerId, items.subcategory);
+
+    const map: Record<string, { count: number; subcategories: string[] }> = {};
+    for (const row of rows) {
+      if (!map[row.manufacturerId]) {
+        map[row.manufacturerId] = { count: 0, subcategories: [] };
+      }
+      map[row.manufacturerId].count += row.count;
+      map[row.manufacturerId].subcategories.push(row.subcategory);
+    }
+    return map;
+  },
+
   async getManufacturerById(id: string): Promise<Manufacturer | null> {
     const db = getDb();
     const rows = await db
@@ -621,6 +683,15 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
           SELECT 1 FROM ${itemFranchises}
           WHERE ${itemFranchises.itemId} = ${items.id}
             AND ${itemFranchises.franchiseId} = ${params.franchiseId}
+        )`
+      );
+    }
+    if (params.characterId) {
+      conditions.push(
+        sql`EXISTS (
+          SELECT 1 FROM ${itemCharacters}
+          WHERE ${itemCharacters.itemId} = ${items.id}
+            AND ${itemCharacters.characterId} = ${params.characterId}
         )`
       );
     }

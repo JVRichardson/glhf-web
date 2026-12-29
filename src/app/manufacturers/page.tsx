@@ -12,11 +12,11 @@ import {
   Stack,
 } from '@mui/material';
 import PrecisionManufacturingOutlinedIcon from '@mui/icons-material/PrecisionManufacturingOutlined';
-import { entityDirectoryService } from '@/services/entities/entityDirectoryService';
+import { getCachedManufacturersWithCounts } from '@/lib/cache/catalogueCache';
 import { CatalogueGridSkeleton } from '@/components/common/SkeletonLoaders';
 
 async function ManufacturersGrid() {
-  const manufacturers = await entityDirectoryService.getAllManufacturersWithCounts();
+  const manufacturers = await getCachedManufacturersWithCounts();
 
   return (
     <Grid container spacing={3}>

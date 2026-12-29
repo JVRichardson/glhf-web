@@ -16,28 +16,26 @@ export interface FranchiseHubBundle {
 
 export const franchiseService = {
   async getAllFranchisesWithCounts(): Promise<Array<{ franchise: Franchise; itemCount: number }>> {
-    const [franchises, items] = await Promise.all([
+    const [franchises, counts] = await Promise.all([
       collectiblesRepository.getAllFranchises(),
-      collectiblesRepository.getAllItems(),
+      collectiblesRepository.getFranchiseItemCounts(),
     ]);
 
     return franchises.map((franchise) => ({
       franchise,
-      itemCount: items.filter((item) => item.franchiseIds.includes(franchise.id)).length,
+      itemCount: counts[franchise.id] ?? 0,
     }));
   },
 
   async getFranchiseHubBySlug(slug: string): Promise<FranchiseHubBundle | null> {
-    const [franchises, characters, items] = await Promise.all([
-      collectiblesRepository.getAllFranchises(),
-      collectiblesRepository.getAllCharacters(),
-      collectiblesRepository.getAllItems(),
-    ]);
-
-    const franchise = franchises.find((f) => f.slug === slug);
+    const franchise = await collectiblesRepository.getFranchiseBySlug(slug);
     if (!franchise) return null;
 
-    const matchingItems = items.filter((item) => item.franchiseIds.includes(franchise.id));
+    const [relatedFranchises, characters, { items: matchingItems }] = await Promise.all([
+      collectiblesRepository.getFranchisesByIds(franchise.relatedFranchiseIds),
+      collectiblesRepository.getCharactersByFranchiseId(franchise.id),
+      collectiblesRepository.searchItems({ franchiseId: franchise.id, sort: 'name_asc' }),
+    ]);
 
     const itemsByCategory = matchingItems.reduce<Partial<Record<CategorySlug, CollectibleItem[]>>>(
       (acc, item) => {
@@ -52,8 +50,8 @@ export const franchiseService = {
 
     return {
       franchise,
-      relatedFranchises: franchises.filter((f) => franchise.relatedFranchiseIds.includes(f.id)),
-      characters: characters.filter((c) => c.franchiseIds.includes(franchise.id)),
+      relatedFranchises,
+      characters,
       itemsByCategory,
       totalItemsCount: matchingItems.length,
     };

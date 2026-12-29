@@ -10,7 +10,7 @@ import {
   Grid,
   Button,
 } from '@mui/material';
-import { entityDirectoryService } from '@/services/entities/entityDirectoryService';
+import { getCachedCharacterDetail } from '@/lib/cache/catalogueCache';
 import ItemCard from '@/components/catalogue/ItemCard';
 import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 
@@ -20,7 +20,7 @@ interface CharacterDetailPageProps {
 
 async function CharacterDetailContent({ params }: CharacterDetailPageProps) {
   const { slug } = await params;
-  const bundle = await entityDirectoryService.getCharacterDetailBySlug(slug);
+  const bundle = await getCachedCharacterDetail(slug);
 
   if (!bundle) {
     notFound();
@@ -34,7 +34,12 @@ async function CharacterDetailContent({ params }: CharacterDetailPageProps) {
         <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.5 }}>
           <Chip label="Character Profile" color="primary" size="small" />
           <Chip label={`${items.length} Cross-Category Items`} variant="outlined" size="small" />
-          <Chip label="Mock Data" color="warning" variant="outlined" size="small" />
+          <Chip
+            label={character.isMockData ? 'Mock Data' : 'Verified Profile'}
+            color={character.isMockData ? 'warning' : 'success'}
+            variant="outlined"
+            size="small"
+          />
         </Stack>
 
         <Typography variant="h3" component="h1" gutterBottom sx={{ fontWeight: 800, fontSize: { xs: '1.8rem', md: '2.4rem' } }}>
