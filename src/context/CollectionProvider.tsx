@@ -22,15 +22,24 @@ export interface WatchlistEntry {
   addedAt: string;
 }
 
+export interface WishlistEntry {
+  itemId: string;
+  note?: string;
+  addedAt: string;
+}
+
 interface CollectionContextValue {
   hydrated: boolean;
   vault: VaultEntry[];
   watchlist: WatchlistEntry[];
+  wishlist: WishlistEntry[];
   isOwned: (itemId: string) => boolean;
   isWatchlisted: (itemId: string) => boolean;
+  isWishlisted: (itemId: string) => boolean;
   addToVault: (entry: Omit<VaultEntry, 'addedAt'>) => void;
   removeFromVault: (itemId: string) => void;
   toggleWatchlist: (itemId: string, targetPriceAUD?: number) => void;
+  toggleWishlist: (itemId: string, note?: string) => void;
   seedDemoCollection: () => void;
 }
 
@@ -38,11 +47,14 @@ const CollectionContext = createContext<CollectionContextValue>({
   hydrated: false,
   vault: [],
   watchlist: [],
+  wishlist: [],
   isOwned: () => false,
   isWatchlisted: () => false,
+  isWishlisted: () => false,
   addToVault: () => {},
   removeFromVault: () => {},
   toggleWatchlist: () => {},
+  toggleWishlist: () => {},
   seedDemoCollection: () => {},
 });
 
@@ -85,33 +97,42 @@ export function useCollection() {
 export default function CollectionProvider({ children }: { children: ReactNode }) {
   const [vault, setVault] = useState<VaultEntry[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
+  const [wishlist, setWishlist] = useState<WishlistEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as { vault?: VaultEntry[]; watchlist?: WatchlistEntry[] };
+        const parsed = JSON.parse(raw) as {
+          vault?: VaultEntry[];
+          watchlist?: WatchlistEntry[];
+          wishlist?: WishlistEntry[];
+        };
         setVault(parsed.vault ?? []);
         setWatchlist(parsed.watchlist ?? []);
+        setWishlist(parsed.wishlist ?? []);
       } else {
         setVault(DEMO_VAULT);
         setWatchlist(DEMO_WATCHLIST);
+        setWishlist([]);
       }
     } catch {
       setVault(DEMO_VAULT);
       setWatchlist(DEMO_WATCHLIST);
+      setWishlist([]);
     }
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ vault, watchlist }));
-  }, [vault, watchlist, hydrated]);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ vault, watchlist, wishlist }));
+  }, [vault, watchlist, wishlist, hydrated]);
 
   const isOwned = (itemId: string) => hydrated && vault.some((v) => v.itemId === itemId);
   const isWatchlisted = (itemId: string) => hydrated && watchlist.some((w) => w.itemId === itemId);
+  const isWishlisted = (itemId: string) => hydrated && wishlist.some((w) => w.itemId === itemId);
 
   const addToVault = (entry: Omit<VaultEntry, 'addedAt'>) => {
     setVault((prev) => {
@@ -133,9 +154,19 @@ export default function CollectionProvider({ children }: { children: ReactNode }
     });
   };
 
+  const toggleWishlist = (itemId: string, note?: string) => {
+    setWishlist((prev) => {
+      if (prev.some((w) => w.itemId === itemId)) {
+        return prev.filter((w) => w.itemId !== itemId);
+      }
+      return [{ itemId, note, addedAt: new Date().toISOString() }, ...prev];
+    });
+  };
+
   const seedDemoCollection = () => {
     setVault(DEMO_VAULT);
     setWatchlist(DEMO_WATCHLIST);
+    setWishlist([]);
   };
 
   return (
@@ -144,11 +175,14 @@ export default function CollectionProvider({ children }: { children: ReactNode }
         hydrated,
         vault: hydrated ? vault : [],
         watchlist: hydrated ? watchlist : [],
+        wishlist: hydrated ? wishlist : [],
         isOwned,
         isWatchlisted,
+        isWishlisted,
         addToVault,
         removeFromVault,
         toggleWatchlist,
+        toggleWishlist,
         seedDemoCollection,
       }}
     >

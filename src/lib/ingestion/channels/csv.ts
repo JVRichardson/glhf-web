@@ -95,8 +95,8 @@ export const csvChannel: SourceChannel = {
       throw new Error('CSV channel requires options.csvPath (CLI flag: --csv=path/to/file.csv).');
     }
 
-    const resolved = path.resolve(options.csvPath);
-    const content = fs.readFileSync(resolved, 'utf8');
+    const resolved = path.resolve(/*turbopackIgnore: true*/ options.csvPath);
+    const content = fs.readFileSync(/*turbopackIgnore: true*/ resolved, 'utf8');
     const records = parseCsvRecords(content, `CSV:${path.basename(resolved)}`);
 
     return options.limit ? records.slice(0, options.limit) : records;

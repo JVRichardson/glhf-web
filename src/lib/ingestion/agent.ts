@@ -98,14 +98,17 @@ export function buildPlannerPrompt(
 }
 
 async function callGemini(prompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY ?? '';
+  const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
   const model = process.env.AI_AGENT_MODEL?.trim() || 'gemini-3.1-flash-lite';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const response = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(30_000),
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
@@ -116,7 +119,11 @@ async function callGemini(prompt: string): Promise<string> {
   });
 
   if (!response.ok) {
-    throw new Error(`Gemini API request failed (HTTP ${response.status}).`);
+    const errBody = (await response.json().catch(() => null)) as {
+      error?: { message?: string };
+    } | null;
+    const detail = errBody?.error?.message ? ` ${errBody.error.message}` : '';
+    throw new Error(`Gemini API request failed (HTTP ${response.status}).${detail}`);
   }
 
   const data = (await response.json()) as {

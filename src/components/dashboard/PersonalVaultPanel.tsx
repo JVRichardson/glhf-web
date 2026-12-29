@@ -23,6 +23,7 @@ import DeleteOutlineIcon from '@mui/icons-material/Close';
 import RestoreIcon from '@mui/icons-material/Restore';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
+import FavoriteIcon from '@mui/icons-material/Favorite';
 import { useCollection } from '@/context/CollectionProvider';
 import type {
   CollectibleItem,
@@ -45,7 +46,15 @@ export default function PersonalVaultPanel({
   estimates,
   listings,
 }: PersonalVaultPanelProps) {
-  const { vault, watchlist, removeFromVault, toggleWatchlist, seedDemoCollection } = useCollection();
+  const {
+    vault,
+    watchlist,
+    wishlist,
+    removeFromVault,
+    toggleWatchlist,
+    toggleWishlist,
+    seedDemoCollection,
+  } = useCollection();
 
   const ownedDetailed = vault
     .map((entry) => {
@@ -377,6 +386,50 @@ export default function PersonalVaultPanel({
             ) : (
               <Typography variant="body2" color="text.secondary">
                 No items watchlisted yet. Bookmark any item card to track active Australian listings here.
+              </Typography>
+            )}
+          </Paper>
+        </Grid>
+
+        <Grid size={{ xs: 12 }}>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <FavoriteIcon color="primary" fontSize="small" />
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  Wishlist ({wishlist.length})
+                </Typography>
+              </Stack>
+              <Button component={Link} href="/scout" size="small" variant="outlined">
+                Find More With AI Scout
+              </Button>
+            </Stack>
+
+            {wishlist.length > 0 ? (
+              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+                {wishlist.map((entry) => {
+                  const item = items.find((i) => i.id === entry.itemId);
+                  if (!item) return null;
+                  return (
+                    <Chip
+                      key={entry.itemId}
+                      label={item.name}
+                      component={Link}
+                      href={`/items/${item.slug}`}
+                      clickable
+                      variant="outlined"
+                      onDelete={() => toggleWishlist(entry.itemId)}
+                    />
+                  );
+                })}
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Your wishlist is empty. Use{' '}
+                <Link href="/scout" style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                  AI Scout
+                </Link>{' '}
+                to discover games, movies, and figures across universes and save them here.
               </Typography>
             )}
           </Paper>

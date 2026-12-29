@@ -25,6 +25,7 @@ import { DEFAULT_THEME_ID, THEME_PRESETS, type CollectorThemeId } from '@/theme/
 
 const NAV_LINKS = [
   { label: 'Discover', href: '/' },
+  { label: 'AI Scout', href: '/scout' },
   { label: 'Dashboard', href: '/dashboard' },
   { label: 'Search', href: '/search' },
   { label: 'Franchises', href: '/franchises' },
