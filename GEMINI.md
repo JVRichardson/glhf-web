@@ -50,13 +50,21 @@
   - `/manufacturers` & `/manufacturers/[slug]` (Manufacturer/studio directory & licensed releases)
   - `/marketplace` (Australian retail comparison with Landed Cost toggle & market range gauges)
 - **Testing & Scripts:**
-  - Vitest unit tests in `tests/unit/` (`npm test`) and TypeScript check (`npm run typecheck`).
+  - Vitest unit tests in `tests/unit/` (`npm test`, 6 files / 15 tests) and TypeScript check (`npm run typecheck`).
+  - Drizzle scripts: `db:generate`, `db:migrate`, `db:push`, `db:studio`, `db:seed` (loads `.env.local`).
   - `scripts/fetch-google-images.mjs`: Media fetcher script with `--fallback-only` mode.
+- **Phase 5 Backend, Neon PostgreSQL & API v1 (Complete):**
+  - **Hosting / DB Stack:** Vercel (`syd1`, `vercel.json`) + **Neon** serverless PostgreSQL (`glhf-db`, project `bitter-brook-52373101`, linked via `neon.ts` and `.env.local`) + **Drizzle ORM** + **Zod v4**.
+  - **Schema & Migrations:** `src/db/schema.ts` (18 normalized tables including `source_records`, `item_variants`, `item_images`, M:N joins, `item_relationships`, `retailers`, `product_listings`, `price_observations`, `completed_sales`, `market_estimates`, `market_estimate_tiers`), `drizzle/0000_bizarre_calypso.sql`, and `drizzle/0001_search_extensions.sql` (`pg_trgm` + FTS `GIN` indexes). Seeded idempotently via `src/db/seed.ts`.
+  - **Dual Repository Layer:** `src/data/repositories/types.ts`, `mockCollectiblesRepository.ts`, `postgresCollectiblesRepository.ts`, and `collectiblesRepository.ts` switched by `DATA_SOURCE=mock|postgres`. (`isMockData` widened to `boolean`.)
+  - **Versioned REST API (`src/app/api/v1/`):** 16 dynamic Route Handlers (`health`, `search`, `filters`, `dashboard/summary`, `items`, `items/[slug]`, `items/[slug]/listings`, `items/[slug]/sales`, `franchises`, `franchises/[slug]`, `characters`, `characters/[slug]`, `manufacturers`, `manufacturers/[slug]`, `marketplace/listings`, `marketplace/retailers`) using shared Zod schemas (`src/lib/api/schemas.ts`) and response helpers (`src/lib/api/http.ts` with `unstable_rethrow`).
+  - **Live Command Palette:** `CommandPalette.tsx` now fetches lazily and runs debounced live searches against `GET /api/v1/search` (zero catalogue bloat in `RootLayout`).
 
 ## 4. Roadmap — Next Steps When Resuming
-1. **End-to-End Testing (Playwright):** Add Playwright tests in `tests/e2e/` covering universal search, `Ctrl+K` Command Palette, Vault logging, Franchise Node Graph traversal, and Marketplace Landed Cost filtering.
-2. **Phase 5 Backend & PostgreSQL Schema:**
-   - Design normalized PostgreSQL tables (`items`, `item_variants`, `franchises`, `characters`, `manufacturers`, `item_relationships`, `retailers`, `product_listings`, `price_observations`, `completed_sales`, `market_estimates`, `source_records`).
-   - Deploy using free-tier cloud services (e.g., **Supabase / Neon PostgreSQL** or **AWS RDS Free Tier + AWS Amplify / Google Cloud Run**) and swap `collectiblesRepository.ts` from mock JSON to REST/PostgreSQL queries without changing UI components.
+1. **Deploy to Vercel (`syd1`):** Import `JVRichardson/glhf-web`, set `DATA_SOURCE=postgres` + `DATABASE_URL` in Vercel env vars, and verify `/api/v1/health`.
+2. **End-to-End Testing (Playwright):** Add Playwright tests in `tests/e2e/` covering universal search, `Ctrl+K` Command Palette, Vault logging, Franchise Node Graph traversal, and Marketplace Landed Cost filtering.
 3. **Real Data Ingestion & Australian Affiliate Integrations:**
-   - Connect verified reference sources (IGDB API, MAME/ScreenScraper metadata) and approved marketplace feeds (eBay Browse API) with raw staging, normalization, and human review flags.
+   - Connect verified reference sources (IGDB API, MAME/ScreenScraper metadata) and approved marketplace feeds (eBay Browse API) with raw staging in `source_records`, normalization, human review flags, and `market_estimates` recomputation strictly from `completed_sales`.
+4. **Phase 6 Auth, Cloud Vault & Monetisation:**
+   - Move `localStorage` Vault/Watchlist into Postgres (`vault_entries`, `watchlist_entries`) using **Neon Auth** (Managed Better Auth via `neon.ts`).
+   - Add affiliate redirect route (`GET /api/v1/go/[listingId]`) + disclosure (eBay Partner Network AU, Amazon AU, Commission Factory) and future Collector Pro tier (Stripe; remember Vercel Hobby is non-commercial).

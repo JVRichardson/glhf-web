@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import {
   Container,
@@ -24,9 +25,10 @@ import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import { dashboardService } from '@/services/dashboard/dashboardService';
 import { collectiblesRepository } from '@/data/repositories/collectiblesRepository';
 import PersonalVaultPanel from '@/components/dashboard/PersonalVaultPanel';
+import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 import { CATEGORY_LABELS, formatCurrency } from '@/utils/formatters';
 
-export default async function DashboardPage() {
+async function DashboardContent() {
   const [summary, items, franchises, estimates, listings] = await Promise.all([
     dashboardService.getDashboardSummary(),
     collectiblesRepository.getAllItems(),
@@ -67,7 +69,7 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <Container maxWidth="lg">
+    <>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 3, gap: 2 }}
@@ -278,6 +280,16 @@ export default async function DashboardPage() {
           </Table>
         </TableContainer>
       </Paper>
+    </>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Container maxWidth="lg">
+      <Suspense fallback={<DetailHeaderSkeleton />}>
+        <DashboardContent />
+      </Suspense>
     </Container>
   );
 }

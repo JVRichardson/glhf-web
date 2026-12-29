@@ -6,19 +6,13 @@ import CollectorThemeProvider from '@/theme/CollectorThemeProvider';
 import CollectionProvider from '@/context/CollectionProvider';
 import Navbar from '@/components/layout/Navbar';
 import CommandPalette from '@/components/navigation/CommandPalette';
-import { collectiblesRepository } from '@/data/repositories/collectiblesRepository';
 
 export const metadata: Metadata = {
   title: 'Universal Collectibles Database & Marketplace (AU)',
   description: 'Discover, research, and compare collectibles across games, movies, toys, and hardware.',
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [items, franchises] = await Promise.all([
-    collectiblesRepository.getAllItems(),
-    collectiblesRepository.getAllFranchises(),
-  ]);
-
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-AU" suppressHydrationWarning>
       <body>
@@ -28,7 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Suspense fallback={<Box sx={{ height: 64, borderBottom: '1px solid', borderColor: 'divider' }} />}>
                 <Navbar />
               </Suspense>
-              <CommandPalette items={items} franchises={franchises} />
+              <CommandPalette />
               <Box component="main" sx={{ py: 4 }}>
                 {children}
               </Box>

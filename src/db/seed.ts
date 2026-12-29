@@ -1,6 +1,9 @@
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
+
+config({ path: '.env.local' });
+config();
 import itemsData from '@/data/mock/items.json';
 import entitiesData from '@/data/mock/entities.json';
 import marketplaceData from '@/data/mock/marketplace.json';

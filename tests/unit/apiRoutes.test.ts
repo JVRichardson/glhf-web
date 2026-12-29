@@ -1,5 +1,13 @@
 import { NextRequest } from 'next/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/server', async () => {
+  const actual = await vi.importActual<typeof import('next/server')>('next/server');
+  return {
+    ...actual,
+    connection: vi.fn().mockResolvedValue(undefined),
+  };
+});
 import { GET as getDashboardSummary } from '@/app/api/v1/dashboard/summary/route';
 import { GET as getFranchiseBySlug } from '@/app/api/v1/franchises/[slug]/route';
 import { GET as getHealth } from '@/app/api/v1/health/route';

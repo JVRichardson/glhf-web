@@ -16,6 +16,7 @@ import {
   Box,
   InputAdornment,
   Divider,
+  CircularProgress,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
@@ -29,15 +30,39 @@ import type { CollectibleItem, Franchise } from '@/types/collectibles';
 import { CATEGORY_LABELS } from '@/utils/formatters';
 
 interface CommandPaletteProps {
-  items: CollectibleItem[];
-  franchises: Franchise[];
+  initialItems?: CollectibleItem[];
+  initialFranchises?: Franchise[];
 }
 
-export default function CommandPalette({ items, franchises }: CommandPaletteProps) {
+interface SearchApiResponse {
+  data?: CollectibleItem[];
+  matches?: {
+    franchises?: Franchise[];
+  };
+}
+
+interface FranchisesApiResponse {
+  data?: Array<{ franchise: Franchise; itemCount: number }>;
+}
+
+export default function CommandPalette({
+  initialItems = [],
+  initialFranchises = [],
+}: CommandPaletteProps) {
   const router = useRouter();
   const { setThemeId } = useCollectorTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [defaultItems, setDefaultItems] = useState<CollectibleItem[]>(initialItems);
+  const [defaultFranchises, setDefaultFranchises] = useState<Franchise[]>(initialFranchises);
+  const [searchItems, setSearchItems] = useState<CollectibleItem[]>(initialItems.slice(0, 4));
+  const [searchFranchises, setSearchFranchises] = useState<Franchise[]>(
+    initialFranchises.slice(0, 3)
+  );
+  const [defaultsLoaded, setDefaultsLoaded] = useState(
+    initialItems.length > 0 && initialFranchises.length > 0
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -49,6 +74,73 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!open || defaultsLoaded) return;
+
+    const controller = new AbortController();
+    Promise.all([
+      fetch('/api/v1/search?page=1&pageSize=4', { signal: controller.signal }).then((r) =>
+        r.ok ? (r.json() as Promise<SearchApiResponse>) : { data: [] }
+      ),
+      fetch('/api/v1/franchises', { signal: controller.signal }).then((r) =>
+        r.ok ? (r.json() as Promise<FranchisesApiResponse>) : { data: [] }
+      ),
+    ])
+      .then(([itemsJson, franchisesJson]) => {
+        const loadedItems = itemsJson.data ?? [];
+        const loadedFranchises = (franchisesJson.data ?? []).map((entry) => entry.franchise).slice(0, 3);
+        setDefaultItems(loadedItems);
+        setDefaultFranchises(loadedFranchises);
+        setSearchItems(loadedItems);
+        setSearchFranchises(loadedFranchises);
+        setDefaultsLoaded(true);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name !== 'AbortError') {
+          setDefaultsLoaded(true);
+        }
+      });
+
+    return () => controller.abort();
+  }, [open, defaultsLoaded]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSearchItems(defaultItems.slice(0, 4));
+      setSearchFranchises(defaultFranchises.slice(0, 3));
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+
+    const timer = setTimeout(() => {
+      fetch(`/api/v1/search?q=${encodeURIComponent(trimmed)}&page=1&pageSize=5`, {
+        signal: controller.signal,
+      })
+        .then((res) => (res.ok ? (res.json() as Promise<SearchApiResponse>) : { data: [] }))
+        .then((json) => {
+          setSearchItems(json.data ?? []);
+          setSearchFranchises(json.matches?.franchises?.slice(0, 4) ?? []);
+          setLoading(false);
+        })
+        .catch((err) => {
+          if ((err as { name?: string })?.name !== 'AbortError') {
+            setLoading(false);
+          }
+        });
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, query, defaultItems, defaultFranchises]);
 
   const handleClose = () => {
     setOpen(false);
@@ -67,23 +159,6 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
 
   const q = query.trim().toLowerCase();
 
-  const matchedItems = useMemo(() => {
-    if (!q) return items.slice(0, 4);
-    return items
-      .filter(
-        (i) =>
-          i.name.toLowerCase().includes(q) ||
-          i.subcategory.toLowerCase().includes(q) ||
-          i.description.toLowerCase().includes(q)
-      )
-      .slice(0, 5);
-  }, [items, q]);
-
-  const matchedFranchises = useMemo(() => {
-    if (!q) return franchises.slice(0, 3);
-    return franchises.filter((f) => f.name.toLowerCase().includes(q)).slice(0, 4);
-  }, [franchises, q]);
-
   const matchedThemes = useMemo(() => {
     const all = Object.values(THEME_PRESETS);
     if (!q) return [];
@@ -91,6 +166,12 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
       (t) => t.label.toLowerCase().includes(q) || t.tagline.toLowerCase().includes(q)
     );
   }, [q]);
+
+  const showEmpty =
+    !loading &&
+    searchItems.length === 0 &&
+    searchFranchises.length === 0 &&
+    matchedThemes.length === 0;
 
   return (
     <Dialog
@@ -123,12 +204,21 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
             input: {
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon color="primary" />
+                  {loading ? (
+                    <CircularProgress size={18} color="primary" />
+                  ) : (
+                    <SearchIcon color="primary" />
+                  )}
                 </InputAdornment>
               ),
               endAdornment: (
                 <InputAdornment position="end">
-                  <Chip label="ESC" size="small" variant="outlined" sx={{ fontFamily: 'monospace', fontSize: '0.68rem' }} />
+                  <Chip
+                    label="ESC"
+                    size="small"
+                    variant="outlined"
+                    sx={{ fontFamily: 'monospace', fontSize: '0.68rem' }}
+                  />
                 </InputAdornment>
               ),
             },
@@ -142,7 +232,11 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
         {/* Quick Navigation */}
         {!q && (
           <Box sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}
+            >
               Quick Jump
             </Typography>
             <List dense disablePadding>
@@ -150,26 +244,36 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
                 <ListItemIcon sx={{ minWidth: 34 }}>
                   <DashboardOutlinedIcon fontSize="small" color="primary" />
                 </ListItemIcon>
-                <ListItemText primary="Collector & Market Dashboard" secondary="Personal Vault, ROI & AU telemetry" />
+                <ListItemText
+                  primary="Collector & Market Dashboard"
+                  secondary="Personal Vault, ROI & AU telemetry"
+                />
               </ListItemButton>
               <ListItemButton onClick={() => navigateTo('/marketplace')} sx={{ borderRadius: 1.5 }}>
                 <ListItemIcon sx={{ minWidth: 34 }}>
                   <StorefrontOutlinedIcon fontSize="small" color="secondary" />
                 </ListItemIcon>
-                <ListItemText primary="Australian Marketplace Comparison" secondary="Compare landed AUD prices & shipping" />
+                <ListItemText
+                  primary="Australian Marketplace Comparison"
+                  secondary="Compare landed AUD prices & shipping"
+                />
               </ListItemButton>
             </List>
           </Box>
         )}
 
         {/* Franchises */}
-        {matchedFranchises.length > 0 && (
+        {searchFranchises.length > 0 && (
           <Box sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}
+            >
               Franchise Hubs
             </Typography>
             <List dense disablePadding>
-              {matchedFranchises.map((f) => (
+              {searchFranchises.map((f) => (
                 <ListItemButton
                   key={f.id}
                   onClick={() => navigateTo(`/franchises/${f.slug}`)}
@@ -187,13 +291,17 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
         )}
 
         {/* Collectibles */}
-        {matchedItems.length > 0 && (
+        {searchItems.length > 0 && (
           <Box sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}
+            >
               Collectibles &amp; Hardware
             </Typography>
             <List dense disablePadding>
-              {matchedItems.map((item) => (
+              {searchItems.map((item) => (
                 <ListItemButton
                   key={item.id}
                   onClick={() => navigateTo(`/items/${item.slug}`)}
@@ -215,7 +323,11 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
         {/* Live Theme Switcher Matches */}
         {matchedThemes.length > 0 && (
           <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 1.5, fontWeight: 700, textTransform: 'uppercase' }}
+            >
               Switch Interface Theme
             </Typography>
             <List dense disablePadding>
@@ -230,8 +342,17 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
                   </ListItemIcon>
                   <ListItemText primary={`Theme: ${preset.label}`} secondary={preset.tagline} />
                   <Stack direction="row" spacing={0.5}>
-                    <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: preset.primary }} />
-                    <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: preset.secondary }} />
+                    <Box
+                      sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: preset.primary }}
+                    />
+                    <Box
+                      sx={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: '50%',
+                        bgcolor: preset.secondary,
+                      }}
+                    />
                   </Stack>
                 </ListItemButton>
               ))}
@@ -239,7 +360,7 @@ export default function CommandPalette({ items, franchises }: CommandPaletteProp
           </Box>
         )}
 
-        {matchedItems.length === 0 && matchedFranchises.length === 0 && matchedThemes.length === 0 && (
+        {showEmpty && (
           <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
             No matching collectibles, franchises, or themes found.
           </Typography>

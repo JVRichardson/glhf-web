@@ -1,9 +1,11 @@
+import { connection } from 'next/server';
 import { handleRouteError, ok } from '@/lib/api/http';
 import { CATEGORY_SLUGS } from '@/lib/api/schemas';
 import { CONDITION_FILTER_OPTIONS } from '@/services/marketplace/marketplaceService';
 import { discoveryService } from '@/services/search/discoveryService';
 
 export async function GET() {
+  await connection();
   try {
     const metadata = await discoveryService.getFilterMetadata();
     return ok(

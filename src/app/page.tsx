@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import {
   Container,
@@ -21,18 +22,19 @@ import BoltIcon from '@mui/icons-material/Bolt';
 import { discoveryService } from '@/services/search/discoveryService';
 import { dashboardService } from '@/services/dashboard/dashboardService';
 import ItemCard from '@/components/catalogue/ItemCard';
+import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 import { formatCurrency } from '@/utils/formatters';
 
 const POPULAR_SEARCHES = ['Alien vs. Predator', 'Street Fighter', 'Star Wars', 'Batman', 'Terminator'];
 
-export default async function HomePage() {
+async function HomePageContent() {
   const [featuredItems, summary] = await Promise.all([
     discoveryService.searchItems(),
     dashboardService.getDashboardSummary(),
   ]);
 
   return (
-    <Container maxWidth="lg">
+    <>
       <Alert severity="info" variant="outlined" sx={{ mb: 3 }}>
         <strong>Phase 1–4 Preview:</strong> All catalogue records, Australian retailer listings, and AUD market valuations shown below are clearly marked mock data.
       </Alert>
@@ -296,6 +298,16 @@ export default async function HomePage() {
           </Grid>
         ))}
       </Grid>
+    </>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Container maxWidth="lg">
+      <Suspense fallback={<DetailHeaderSkeleton />}>
+        <HomePageContent />
+      </Suspense>
     </Container>
   );
 }
