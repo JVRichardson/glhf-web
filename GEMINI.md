@@ -1,6 +1,6 @@
 # Project Context & Rules: Universal Collectibles Database & Marketplace
 
-_Last updated: 2026-12-29 (latest pushed commit: `6311d12` on `origin/master`)_
+_Last updated: 2026-12-30 (latest pushed code commit: `609b2ec` on `origin/master`)_
 
 ## 1. Project Vision & Market Scope
 - **Working Title:** Universal Collectibles Database & Marketplace
@@ -18,6 +18,8 @@ _Last updated: 2026-12-29 (latest pushed commit: `6311d12` on `origin/master`)_
   - Wrap dynamic runtime access (`params`, `searchParams`, client hooks like `usePathname()`) and uncached Postgres reads in Server Component pages inside `<Suspense>`.
   - Parameterless dynamic API routes (`health`, `dashboard/summary`, `filters`) call `await connection()`.
   - Always call `unstable_rethrow(err)` in API route error handlers (`src/lib/api/http.ts`) so `NEXT_PRERENDER_INTERRUPTED` is not swallowed.
+  - Every `'use cache'` function sets an explicit `cacheLife(...)` and `cacheTag(...)`. Use Next.js 16's two-argument `revalidateTag(tag, 'max')` (`src/lib/cache/revalidate.ts`).
+  - **React `<Activity mode="hidden">` caveat:** Next.js 16 keeps recently visited routes mounted when navigating away. Stateful media players (`TrailerEmbed.tsx`) MUST bind playback to `usePathname()` and clean up/reset inside `useEffect` cleanup (clearing `iframe.src = 'about:blank'`).
   - Keep `/*turbopackIgnore: true*/` on dynamic `fs` calls in `src/lib/ingestion/channels/csv.ts` so Turbopack doesn't trace the whole workspace.
 - **MUI v9 Prop Rules:**
   - Do not pass `display="block"` as a top-level prop on `<Typography>`; use `sx={{ display: 'block' }}`.
@@ -28,8 +30,11 @@ _Last updated: 2026-12-29 (latest pushed commit: `6311d12` on `origin/master`)_
   - UI Components (`src/components/`) and App Pages (`src/app/`) MUST NEVER import JSON mock datasets directly.
   - Always route data access through typed Services (`src/services/`) and Repositories (`src/data/repositories/`) backed by `src/types/collectibles.ts`.
   - Separate universal item attributes from `categoryAttributes` (`VideoGameAttributes`, `ToyFigureAttributes`, `MovieTvAttributes`, `HardwareAttributes`).
-- **Per-Channel Ingestion Architecture:**
-  - Keep every external data source ("channel") isolated under `src/lib/ingestion/channels/<channel>.ts` implementing `SourceChannel` (`src/lib/ingestion/types.ts`), registered in `src/lib/ingestion/registry.ts`, and executed via the shared runner (`src/lib/ingestion/runner.ts` / `scripts/ingest/run.ts`). Never mix source-specific API fetching or parsing across channels.
+- **Per-Channel Ingestion & Two-Stage Enrichment Architecture:**
+  - Keep every external data source ("channel") isolated under `src/lib/ingestion/channels/<channel>.ts` implementing `SourceChannel` (`src/lib/ingestion/types.ts`), registered in `src/lib/ingestion/registry.ts`, and executed via the shared runner (`src/lib/ingestion/runner.ts` / `scripts/ingest/run.ts`).
+  - Keep enrichment adapters isolated under `src/lib/ingestion/enrichment/` (non-destructive merges, never overwrite curated descriptions `>= 40` chars, never invent prices/barcodes/image URLs).
+  - Grounded AI structuring (`aiEnricher.ts`) is strictly opt-in via `--use-ai` and validated against Zod schemas + canonical DB allowlists.
+  - Never scrape closed marketplaces (Facebook Marketplace, Gumtree AU, CeX, etc.) or bypass login walls/CAPTCHAs — use pre-filled search deep links (`src/lib/marketplace/deepLinks.ts`) instead.
 - **Pricing & Data Integrity Rules:**
   - Never treat an active retailer asking price as confirmed market value.
   - Always track and display **Current Asking Listings**, **Confirmed Completed Sales**, and **Estimated Market Value** separately.
@@ -41,67 +46,88 @@ _Last updated: 2026-12-29 (latest pushed commit: `6311d12` on `origin/master`)_
 
 ## 3. Current Project Status (Completed Milestones)
 ### Frontend & Interactive UI (`src/app/`, `src/components/`)
-- **12 Implemented App Routes:**
-  - `/` — Bento Grid discovery homepage + live telemetry bar (`<Suspense>`)
-  - `/dashboard` — Personal Vault, Watchlist, **Wishlist**, Set Completion Rings, & AU Market Telemetry (`<Suspense>`)
-  - `/search` — Universal cross-category search with filters + barcode/SKU/ACN lookup
-  - `/items/[slug]` — Responsive hero, real art source badge, **Identifiers & Editions (Barcode / UPC / EAN / SKU / ACN)**, Condition-Tiered Valuation Matrix, Range Gauge, Sales Sparkline, Retailer Listings, Related Items
-  - `/franchises` & `/franchises/[slug]` — Franchise directory (`<Suspense>`) & interactive SVG Universe Node Graph
-  - `/characters` & `/characters/[slug]` — Character directory (`<Suspense>`) & cross-category appearances
-  - `/manufacturers` & `/manufacturers/[slug]` — Manufacturer/studio directory (`<Suspense>`) & licensed releases
-  - `/marketplace` — Australian retail comparison with Landed Cost + AU Shipping toggle & market range gauges
-  - `/scout` — **AI Scout** page (`AiScoutPanel.tsx`) with prompt input, starter chips, transparent AI Search Plan, responsive result cards, and one-click Watchlist / Wishlist (persists real reference items to Neon via `/api/v1/scout/save`)
+- **12 Implemented App Routes (all cached/targeted with zero full-table scans on directory/detail routes):**
+  - `/` (`○ 1m/1h`) — Bento Grid discovery homepage using `getCachedFeaturedItems(5)` + `getCachedCatalogueStats()` (accurate live vs mock alert banner)
+  - `/dashboard` (`◐`) — Personal Vault, Watchlist, **Wishlist**, Set Completion Rings, & AU Market Telemetry
+  - `/search` (`◐`) — Universal cross-category search with `yearFrom`/`yearTo`, Data Source (`all | verified | mock`), Sort (`relevance | name_asc | year_desc | year_asc | newest`), removable active filter chips, URL pagination (`12/page`), empty state linking to `/scout`, and barcode/SKU/ACN lookup
+  - `/items/[slug]` (`◐`) — Interactive `ItemImageGallery` (platform/variant switcher + lightbox + honest `SHARED ART` fallback), click-to-load privacy-enhanced `TrailerEmbed` (`youtube-nocookie.com`, route-aware cleanup), formatted spec labels (`formatAttributeLabel`/`formatAttributeValue`), **Identifiers & Editions** (including `Dedicated Art` badges & `IMDB`/`TMDB`/`IGDB`/`WIKIDATA`/`TGDB` IDs), Valuation Matrix, Range Gauge, Sales Sparkline, `ItemListingsPanel` (per-listing mock badge), **`MarketplaceDeepLinks`** (eBay AU Sold/Active, Gumtree AU, FB Marketplace, CeX AU, Popcultcha AU, Mandarake JP with alias/barcode query switcher), Related Items
+  - `/franchises` (`○ 1h/1d`) & `/franchises/[slug]` (`◐`) — Franchise directory (SQL `GROUP BY` counts) & interactive SVG Universe Node Graph (dynamic verified/mock badge)
+  - `/characters` (`○ 1h/1d`) & `/characters/[slug]` (`◐`) — Character directory (SQL `GROUP BY` counts) & cross-category appearances
+  - `/manufacturers` (`○ 1h/1d`) & `/manufacturers/[slug]` (`◐`) — Manufacturer/studio directory (SQL `GROUP BY` counts) & licensed releases
+  - `/marketplace` (`◐`) — Australian retail comparison with Landed Cost + AU Shipping toggle, market range gauges, & per-listing mock badges
+  - `/scout` (`○`) — **AI Scout** page (`AiScoutPanel.tsx`) with prompt input, starter chips, transparent AI Search Plan, `skipped`/`errors` surfacing, source filter chips, Clear Results, and one-click Watchlist / Wishlist (persists verified reference items via `/api/v1/scout/save` + `router.refresh()`)
 - **UI Features:**
   - `src/theme/theme.ts` & `CollectorThemeProvider.tsx`: 8 switchable dark themes (*The Matrix*, *Neon Genesis*, *Aliens*, *Predator*, *Dragon Ball*, *Quake*, *DOOM*, *Star Wars*) persisted in `localStorage`.
   - `src/context/CollectionProvider.tsx` & `PersonalVaultPanel.tsx`: Vault, Watchlist, and **Wishlist** (`collector-vault-v1` `localStorage`) with live Portfolio Estimated Value vs. Cost Basis (`+/- AUD` & ROI %) and "Complete the Set" franchise progress rings.
-  - `src/components/navigation/CommandPalette.tsx`: Global `Ctrl+K` / `Cmd+K` modal with lazy debounced live search against `GET /api/v1/search` + theme switcher.
-  - `src/components/common/CollectibleImage.tsx`: Responsive breakpoints (`objectFit: 'contain'` + blurred ambient backdrop, conditional `minHeight` preserving 46px table thumbnails), `VERIFIED ART` / `LOCAL MEDIA` / `FALLBACK ART` badge.
-  - `src/components/layout/Navbar.tsx` (includes `AI Scout` link) & `Footer.tsx` (mandatory TMDB attribution notice + IGDB/Wikidata note).
-  - `src/components/catalogue/FranchiseNodeGraph.tsx` & `ItemCard.tsx` (responsive `aspectRatio`).
-  - `src/components/marketplace/`: `MarketRangeGauge`, `SalesPriceSparkline`, `MarketplaceComparisonTable`, `ItemListingsPanel`.
+  - `src/components/navigation/CommandPalette.tsx`: Global `Ctrl+K` / `Cmd+K` modal with lazy debounced live search (`GET /api/v1/search`), `ArrowUp`/`ArrowDown`/`Enter` keyboard nav, Quick Jump (incl. AI Scout), `localStorage` Recent Searches, and theme switcher.
+  - `src/components/common/CollectibleImage.tsx` & `src/components/catalogue/ItemImageGallery.tsx`: Responsive artwork (`objectFit: 'contain'` + blurred ambient backdrop), `VERIFIED ART` / `LOCAL MEDIA` / `FALLBACK ART` badges, platform/variant switcher bound to `item_images.variant_id`, and keyboard-navigable lightbox.
+  - `src/components/catalogue/TrailerEmbed.tsx`: Privacy-enhanced click-to-load YouTube trailer embed with route/Activity cleanup.
+  - `src/components/catalogue/ItemCard.tsx`: Respects `prefers-reduced-motion` and fine-pointer hover, `:focus-visible` outline, and compact source pill.
+  - `src/components/layout/Navbar.tsx` & `Footer.tsx` (attributions for TMDB, IGDB, TheGamesDB, Wikidata CC0, and Wikipedia CC BY-SA 4.0).
+  - `src/components/marketplace/`: `MarketRangeGauge`, `SalesPriceSparkline`, `MarketplaceComparisonTable`, `ItemListingsPanel`, **`MarketplaceDeepLinks`**.
 
-### Backend, Neon PostgreSQL & API v1
+### Backend, Neon PostgreSQL, Caching & API v1
 - **Hosting / DB Stack:** Vercel (`syd1`, `vercel.json`, team `lazy dreams` / Hobby plan, project `glhf-web`) + **Neon** serverless PostgreSQL (`glhf-db`, project `bitter-brook-52373101`, org `org-floral-sound-72723490`, branch `production`, linked via `neon.ts` & `.env.local`).
-- **Schema & Migrations:** `src/db/schema.ts` (18 normalized tables: `source_records`, `franchises`, `franchise_relations`, `characters`, `character_franchises`, `manufacturers`, `items`, `item_variants` with indexed `sku_or_barcode`, `item_images`, `item_franchises`, `item_characters`, `item_relationships`, `retailers`, `product_listings`, `price_observations`, `completed_sales`, `market_estimates`, `market_estimate_tiers`). Migrations `drizzle/0000_bizarre_calypso.sql` and `drizzle/0001_search_extensions.sql` (`pg_trgm` + FTS `GIN` indexes) are applied to Neon `production`. Idempotent seed in `src/db/seed.ts`.
-- **Live Neon Catalogue (as of 2026-12-29):** **52 items** (15 mock + 5 Wikidata + 17 IGDB + 15 TMDB with HD cover art/posters) and **12 Franchise Hubs** (original 7 + auto-created `dragon-ball`, `neon-genesis-evangelion`, `doom`, `quake`, `the-matrix`).
-- **Dual Repository Layer:** `src/data/repositories/{types,mockCollectiblesRepository,postgresCollectiblesRepository,collectiblesRepository}.ts` switched by `DATA_SOURCE=mock|postgres`. Both hydrate `item_variants` and support barcode/SKU/ACN search.
-- **Services (`src/services/`):** `dashboard/dashboardService.ts`, `entities/entityDirectoryService.ts`, `franchises/franchiseService.ts`, `ingestion/ingestionService.ts`, `marketplace/marketplaceService.ts`, `search/discoveryService.ts`.
+- **Schema & Migrations:** `src/db/schema.ts` (18 normalized tables). Migrations `drizzle/0000_bizarre_calypso.sql` and `drizzle/0001_search_extensions.sql` (`pg_trgm` + FTS `GIN` indexes) are applied to Neon `production`. Idempotent seed in `src/db/seed.ts`.
+- **Live Neon Catalogue (as of 2026-12-30):** **57 items** (42 verified live + 15 mock), **16 franchise hubs**, **7 characters**, **331 images**, **224 variants**, **83 item relationships**, and **18 movies/editions with official YouTube trailers**.
+- **Caching (`src/lib/cache/`):** `catalogueCache.ts` (`'use cache'`, `cacheLife('minutes'|'hours')`, `cacheTag('catalogue', ...)`) covers homepage stats/featured items, search filter metadata, item detail, franchises, characters, and manufacturers. `revalidate.ts` calls `revalidateTag(tag, 'max')` from mutation routes (`scout/save`, `promote`, `promote-listing`, `recompute`).
+- **Dual Repository Layer:** `src/data/repositories/{types,mockCollectiblesRepository,postgresCollectiblesRepository,collectiblesRepository}.ts`:
+  - Postgres `searchItems` uses `to_tsvector` FTS + `pg_trgm` indexes with weighted relevance scoring, `characterId`, `yearFrom`/`yearTo`, `sourceFilter`, and `sort`.
+  - Targeted helpers: `getItemIdentifiers()`, `getCatalogueStats()`, `searchFranchisesByName()`, `getFranchisesByIds()`, `getCharactersByIds()`, `getCharactersByFranchiseId()`, `getManufacturerById()`, `getRetailersByIds()`, `getFranchiseItemCounts()`, `getCharacterItemCounts()`, `getManufacturerItemCounts()`.
+  - Hydrates `item_images.variant_id` into `imageMedia` and `ItemVariantSummary.imageUrl`.
+- **Services (`src/services/`):** `dashboard/dashboardService.ts` (`Map` lookups), `entities/entityDirectoryService.ts` (targeted/SQL counts), `franchises/franchiseService.ts` (targeted/SQL counts), `ingestion/ingestionService.ts` (persists gallery images, variants + `variant_id`, cross-source IDs), `marketplace/marketplaceService.ts` (`Map` lookups), `search/discoveryService.ts` (targeted item detail lookups).
 - **Versioned REST API (`src/app/api/v1/` — 24 Route Handlers):**
-  - **16 Public:** `health`, `filters`, `dashboard/summary`, `search`, `items`, `items/[slug]`, `items/[slug]/listings`, `items/[slug]/sales`, `franchises`, `franchises/[slug]`, `characters`, `characters/[slug]`, `manufacturers`, `manufacturers/[slug]`, `marketplace/listings`, `marketplace/retailers`.
+  - **16 Public:** `health`, `filters`, `dashboard/summary`, `search` (uses `extra` payload without re-parsing JSON, queries franchises only when `q` is non-empty, supports `yearFrom`/`yearTo`/`source`/`sort`), `items` (supports `source`/`sort`), `items/[slug]`, `items/[slug]/listings`, `items/[slug]/sales`, `franchises`, `franchises/[slug]`, `characters`, `characters/[slug]`, `manufacturers`, `manufacturers/[slug]`, `marketplace/listings`, `marketplace/retailers`.
   - **6 Protected Internal** (`x-ingestion-key` via `timingSafeEqual` against `INGESTION_API_KEY`): `internal/ingest`, `internal/review`, `internal/review/[sourceRecordId]`, `internal/review/[sourceRecordId]/promote`, `internal/review/[sourceRecordId]/promote-listing`, `internal/estimates/recompute`.
-  - **2 AI Scout:** `POST /api/v1/scout` (returns `503 AI_SCOUT_NOT_CONFIGURED` when neither `GEMINI_API_KEY` nor `OPENAI_API_KEY` is set; dev-only error details) and `POST /api/v1/scout/save` (allows only `IGDB`, `TMDB`, `Wikidata` reference records; rejects `recordKind: 'listing'`).
+  - **2 AI Scout:** `POST /api/v1/scout` (uses lean `getItemIdentifiers()`; `503 AI_SCOUT_NOT_CONFIGURED` when keys unset) and `POST /api/v1/scout/save` (allows `IGDB`, `TMDB`, `Wikidata`, `Wikipedia`, `TheGamesDB` reference records; rejects `recordKind: 'listing'`; revalidates cache tags).
 
-### Per-Channel Ingestion, Valuation & AI Discovery Agent
-- **Shared Core (`src/lib/ingestion/`):** `types.ts`, `registry.ts`, `runner.ts`, `auth.ts`, `schemas.ts`, `valuation.ts`, `promoter.ts` (auto-franchise hub creation via `resolveCanonicalFranchise`, identifier extraction, category SVG fallbacks), `listingPromoter.ts` (`ret-ebay-au-live` + append-only `price_observations`), `agent.ts` (Gemini default `gemini-3.1-flash-lite` with `x-goog-api-key` + 30s timeout, or OpenAI `gpt-4o-mini`; never invents items/prices).
-- **Isolated Channels (`src/lib/ingestion/channels/`):**
-  - `wikidata.ts` — CC0, commercial-safe, verified franchise QIDs (`alien-vs-predator`→`Q2967318`, `alien`→`Q1990792`, `predator`→`Q2138108`, `star-wars`→`Q462`, `batman`→`Q4869422`, `terminator`→`Q620588`, `street-fighter`→`Q288035`), `wdt:P18` photo + `wdt:P154` logo fallback.
-  - `igdb.ts` — Twitch OAuth2 + `/v4/games`, `t_cover_big_2x` cover art (**non-commercial free tier**).
-  - `tmdb.ts` — v3 API key or v4 Bearer token, `en-AU`, `w780` poster + `w1280` backdrop (**non-commercial free tier, attribution required**).
-  - `ebayAu.ts` — Browse API OAuth2 (`EBAY_ENV=sandbox|production`, `EBAY_AU`, `itemLocationCountry:AU`, optional `EBAY_CAMPAIGN_ID` affiliate URLs, extracts `gtin`/`epid`, strict `recordKind: 'listing'`, **active asking listings only**).
+### Per-Channel Ingestion, Enrichment, Valuation & Grounded AI Agent
+- **Shared Core (`src/lib/ingestion/`):** `types.ts`, `registry.ts`, `runner.ts`, `auth.ts`, `schemas.ts`, `valuation.ts`, `promoter.ts` (gallery images, variants, cross-source IDs, trailer attributes, auto-franchise hub creation), `listingPromoter.ts` (`ret-ebay-au-live` + append-only `price_observations`), `agent.ts` (planner covers `wikidata`, `wikipedia`, `igdb`, `thegamesdb`, `tmdb`, `ebay-au`; exports `callStructuredLlm()`; Gemini default `gemini-3.1-flash-lite` with `x-goog-api-key`, 30s timeout, + 2x retry/backoff on `HTTP 429`/`503`).
+- **7 Isolated Channels (`src/lib/ingestion/channels/`):**
+  - `wikidata.ts` — CC0, commercial-safe, verified QIDs + `wdt:P345` (`imdbId`) + English Wikipedia sitelinks.
+  - `wikipedia.ts` — Wikimedia REST API (`CC BY-SA 4.0`, commercial-safe, no API key), summaries + Wikidata QID cross-links.
+  - `igdb.ts` — Twitch OAuth2 + `/v4/games`, extended fields (`release_dates` → variants, `alternative_names`, `artworks`/`screenshots`, `ports`/`remakes`/`version_parent`/`parent_game`), **non-commercial free tier**.
+  - `theGamesDb.ts` — Community retro API (`THEGAMESDB_API_KEY`), front/back box art bound to platform/region `variants` (`imageUrls`), **non-commercial/verify commercial terms**.
+  - `tmdb.ts` — v3 API key or v4 Bearer token, `en-AU`, movie & TV detail calls (`append_to_response=...,videos`), AU certifications, regional variants, `imdbId`/`wikidataQid`, multi-image galleries, and `pickBestYouTubeTrailer()`, **non-commercial free tier + attribution**.
+  - `ebayAu.ts` — Browse API OAuth2 (`EBAY_ENV=sandbox|production`, `EBAY_AU`, `itemLocationCountry:AU`, optional `EBAY_CAMPAIGN_ID`), strict `recordKind: 'listing'`, **active asking listings only**.
   - `csv.ts` — RFC-4180 local CSV staging parser.
-- **CLI Scripts (`scripts/ingest/`):** `run.ts` (`npm run ingest`), `wikidata.ts` (`npm run ingest:wikidata`), `promote.ts` (`npm run ingest:promote`, supports `--kind=listing`, `--item-id=`, `--include-approved`, `--dry-run`), `agent.ts` (`npm run ingest:agent`, supports `--prompt=`, `--plan-only`, `--dry-run`, `--max-queries=`, `--provider=`).
+- **Two-Stage Enrichment Layer (`src/lib/ingestion/enrichment/`):**
+  - `types.ts`, `merge.ts` (`cleanSearchTitle`, `shouldReplaceDescription`, `mergeAttributesNonDestructive`, `mergeIdentifiers`, `dedupeNewImageUrls`), `aiEnricher.ts` (opt-in grounded disambiguation, 1-to-1 variant normalization preserving barcodes/artwork, grounded concise summaries/aliases/relationships/characters/franchises validated against Postgres allowlists; provenance tagged `'Gemini (grounded)'` / `'OpenAI (grounded)'`).
+  - Adapters: `wikipedia.ts`, `tmdb.ts`, `igdb.ts` (binds cover only when 1 unambiguous platform), `theGamesDb.ts` (up to 6 platform releases with dedicated box art).
+  - `runner.ts` + CLI `scripts/ingest/enrich.ts` (`npm run ingest:enrich`, flags: `--dry-run`, `--use-ai`, `--provider=`, `--source=`, `--slug=`, `--item-id=`, `--limit=`).
+- **Marketplace Deep Links (`src/lib/marketplace/deepLinks.ts`):** Zero-API pre-filled search links for eBay AU Sold/Active, Gumtree AU, FB Marketplace, CeX AU, Popcultcha AU, and Mandarake JP.
+- **CLI Scripts (`scripts/ingest/`):** `run.ts` (`npm run ingest`), `wikidata.ts` (`npm run ingest:wikidata`), `promote.ts` (`npm run ingest:promote`), `enrich.ts` (`npm run ingest:enrich`), `agent.ts` (`npm run ingest:agent`).
 
 ### Verification & Scripts
-- **Unit Tests:** `tests/unit/` (**9 files / 40 tests passing** as of `6311d12`): `agentIngestion`, `apiRoutes`, `dashboardService`, `discoveryService`, `entityDirectoryService`, `franchiseService`, `ingestion`, `marketplaceService`, `scout`.
-- **Checks:** `npm run typecheck`, `npm test`, `npm run lint`, `npm run build` (30/30 routes built cleanly with 0 warnings against live Neon).
-- **DB Scripts:** `db:generate`, `db:migrate`, `db:push`, `db:studio`, `db:seed`.
+- **Unit Tests:** `tests/unit/` (**13 files / 59 tests passing** as of `609b2ec`): `agentIngestion`, `aiEnricher`, `apiRoutes`, `dashboardService`, `deepLinks`, `discoveryService`, `enrichment`, `entityDirectoryService`, `franchiseService`, `ingestion`, `marketplaceService`, `refinements`, `scout`.
+- **Checks:** `npm run typecheck`, `npm test`, `npm run build` (30/30 routes clean against live Neon; `/`, `/scout`, `/franchises`, `/characters`, `/manufacturers` prerendered static).
+- **Pre-existing ESLint note:** 3 files have pre-existing `react-hooks/set-state-in-effect` errors (`CollectionProvider.tsx`, `CollectorThemeProvider.tsx`, `CommandPalette.tsx:151`); all newly added/updated files have 0 errors.
 - **E2E (`tests/e2e/`):** `@playwright/test` installed; no specs created yet.
 
 ## 4. Environment & Deployment Snapshot
-- **`.env.example` Keys:** `DATA_SOURCE`, `DATABASE_URL`, `INGESTION_API_KEY`, `EBAY_ENV`, `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_CAMPAIGN_ID`, `TMDB_API_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `AI_AGENT_MODEL`.
-- **Local `.env.local`:** Configured with Neon Postgres (`DATA_SOURCE=postgres`), TMDB, IGDB/Twitch, and Gemini keys. `INGESTION_API_KEY` and `EBAY_*` are not set yet.
+- **`.env.example` Keys:** `DATA_SOURCE`, `DATABASE_URL`, `INGESTION_API_KEY`, `EBAY_ENV`, `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_CAMPAIGN_ID`, `TMDB_API_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `THEGAMESDB_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `AI_AGENT_MODEL`.
+- **Local `.env.local`:** Configured with Neon Postgres (`DATA_SOURCE=postgres`), TMDB, IGDB/Twitch, and Gemini keys. `INGESTION_API_KEY`, `THEGAMESDB_API_KEY`, and `EBAY_*` are not set yet.
 - **eBay Developers Program:** Account registered; approval pending (at least 1 business day).
 - **Vercel Production (`https://glhf-web.vercel.app`, region `syd1`):**
   - Auto-deploys from `origin/master`.
   - **Pending config:** Environment variables are not yet set on Vercel (falls back to `mock` data and AI Scout returns `503 AI_SCOUT_NOT_CONFIGURED`). SSO Deployment Protection is currently enabled.
-  - **Commercial note:** Vercel Hobby, IGDB free tier, and TMDB free tier are non-commercial only; upgrade/secure commercial licensing before monetising.
-- **Gemini Model Note:** `gemini-2.5-flash` / `gemini-2.5-flash-lite` returned `HTTP 404` for new accounts; default is `gemini-3.1-flash-lite` (`30s` timeout).
+  - **Commercial note:** Vercel Hobby, IGDB free tier, TMDB free tier, and TheGamesDB terms require checking/upgrading before monetising.
+- **Gemini Model Note:** `gemini-2.5-flash` / `gemini-2.5-flash-lite` returned `HTTP 404` for new accounts; default is `gemini-3.1-flash-lite` (`30s` timeout, 2x retry/backoff on `429`/`503`).
 
-## 5. Roadmap — Next Steps When Resuming
-1. **Configure Vercel Production Env Vars:** Add `DATA_SOURCE=postgres`, `DATABASE_URL` (via Vercel Neon integration or dashboard), and optional `GEMINI_API_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `TMDB_API_KEY` in Vercel → `glhf-web` → *Settings → Environment Variables*. Redeploy and verify `https://glhf-web.vercel.app/api/v1/health` returns `"database": "connected"`. Disable SSO Deployment Protection when ready for public access.
-2. **Test `ebay-au` Live Ingestion (once approved):** Add `EBAY_ENV=production`, `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` (and optional `EBAY_CAMPAIGN_ID`) to `.env.local`; run `npm run ingest -- --channel=ebay-au --dry-run --limit=5`, stage, and promote via `npm run ingest:promote -- --kind=listing --source="eBay Australia (Browse API)"`.
-3. **End-to-End Testing (Playwright):** Add specs in `tests/e2e/` covering universal search, `Ctrl+K` live Command Palette, `/scout`, Vault/Watchlist/Wishlist logging, Franchise Node Graph traversal, and Marketplace Landed Cost filtering.
-4. **Phase 6 Auth, Cloud Vault & Monetisation:**
+## 5. Recent Commit History (This Session)
+- `19e3c6f` — Query optimizations, Cache Components caching/revalidation, `/search` upgrade, `ItemImageGallery` + variant artwork binding, Wikipedia & TheGamesDB channels, non-destructive enrichment engine (`ingest:enrich`), grounded Gemini structuring (`--use-ai`), and UI polish.
+- `7ab43bf` — Eliminated full-table scans in `franchiseService` / `entityDirectoryService` and cached `/franchises`, `/characters`, `/manufacturers` + `[slug]` routes.
+- `97bf507` — TMDB YouTube trailer extraction + click-to-load `TrailerEmbed` (`youtube-nocookie.com`) with route-aware `<Activity>` playback cleanup (+ 18 live movie trailers backfilled).
+- `609b2ec` — Deterministic external marketplace & sold-comp deep links (`MarketplaceDeepLinks`) on `/items/[slug]`.
+
+## 6. Roadmap — Next Steps When Resuming
+1. **Configure Vercel Production Env Vars:** Add `DATA_SOURCE=postgres`, `DATABASE_URL` (via Vercel Neon integration or dashboard), and optional `GEMINI_API_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `TMDB_API_KEY`, `THEGAMESDB_API_KEY` in Vercel → `glhf-web` → *Settings → Environment Variables*. Redeploy and verify `https://glhf-web.vercel.app/api/v1/health` returns `"database": "connected"`. Disable SSO Deployment Protection when ready for public access.
+2. **Add `THEGAMESDB_API_KEY` & Run Platform Box-Art Enrichment:** Register free key at `thegamesdb.net`, add to `.env.local`, and run `npm run ingest:enrich -- --source=thegamesdb` to bind front/back platform box art to `item_variants` and light up the gallery switcher chips on `/items/[slug]`.
+3. **Test `ebay-au` Live Ingestion (once approved) / Explore Commission Factory:** Add `EBAY_ENV=production`, `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` (and optional `EBAY_CAMPAIGN_ID`) to `.env.local`; run `npm run ingest -- --channel=ebay-au --dry-run --limit=5`, stage, and promote via `npm run ingest:promote -- --kind=listing --source="eBay Australia (Browse API)"`. Optionally scaffold a **Commission Factory** (or Impact/Awin) AU affiliate feed channel and/or **Trade Me (NZ)** REST channel.
+4. **End-to-End Testing (Playwright):** Add specs in `tests/e2e/` covering universal search, `Ctrl+K` Command Palette, `/scout`, Vault/Watchlist/Wishlist logging, Franchise Node Graph traversal, variant artwork switching, trailer playback stop-on-navigate, and marketplace deep links.
+5. **Re-run `--use-ai` for Any Transient Timeouts:** Optionally re-run `npm run ingest:enrich -- --use-ai --slug=...` for the handful of items that hit temporary Gemini/IGDB timeouts during the bulk run (e.g., `street-fighter-ii-champion-edition-cps1-pcb`, `spawn-1999-game-49969`).
+6. **Phase 6 Auth, Cloud Vault & Monetisation:**
    - Migrate `localStorage` Vault/Watchlist/Wishlist to Postgres (`vault_entries`, `watchlist_entries`, `wishlist_entries`) using **Neon Auth** (Managed Better Auth via `neon.ts`).
-   - Add affiliate redirect route (`GET /api/v1/go/[listingId]`) + disclosure (eBay Partner Network AU, Amazon AU, Commission Factory) and optional Cloudflare R2 image mirroring.
-   - Move off Vercel Hobby / secure IGDB & TMDB commercial terms before launching Collector Pro (Stripe).
+   - Add community-logged local purchase records (Gumtree/FB Marketplace/op-shop pickups flagged `verificationStatus: 'community'`).
+   - Add affiliate redirect route (`GET /api/v1/go/[listingId]`) + disclosure and optional Cloudflare R2 image mirroring.
+   - Move off Vercel Hobby / secure commercial licensing before launching Collector Pro (Stripe).
