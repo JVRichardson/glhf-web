@@ -26,6 +26,7 @@ export interface PromotedItemDraft {
   manufacturerName: string;
   manufacturerSlug: string;
   franchiseSlug: string | null;
+  franchiseName: string | null;
   releaseYear: number;
   region: string;
   images: Array<{ url: string; altText: string; isPrimary: boolean; sortOrder: number }>;
@@ -124,6 +125,50 @@ function buildCategoryAttributes(
   return {};
 }
 
+export function resolveCanonicalFranchise(rawHint: string | null): {
+  slug: string | null;
+  name: string | null;
+} {
+  if (!rawHint || rawHint.trim().length === 0) {
+    return { slug: null, name: null };
+  }
+
+  const trimmed = rawHint.trim();
+  const lower = trimmed.toLowerCase();
+
+  const known: ReadonlyArray<[string[], string, string]> = [
+    [['alien vs', 'avp'], 'alien-vs-predator', 'Alien vs. Predator'],
+    [['street fighter'], 'street-fighter', 'Street Fighter'],
+    [['star wars'], 'star-wars', 'Star Wars'],
+    [['terminator'], 'terminator', 'Terminator'],
+    [['batman'], 'batman', 'Batman'],
+    [['predator'], 'predator', 'Predator'],
+    [['alien'], 'alien', 'Alien'],
+    [['dragon ball'], 'dragon-ball', 'Dragon Ball'],
+    [['evangelion'], 'neon-genesis-evangelion', 'Neon Genesis Evangelion'],
+    [['doom'], 'doom', 'DOOM'],
+    [['quake'], 'quake', 'Quake'],
+    [['matrix'], 'the-matrix', 'The Matrix'],
+  ];
+
+  for (const [needles, slug, name] of known) {
+    if (needles.some((needle) => lower.includes(needle))) {
+      return { slug, name };
+    }
+  }
+
+  const fallbackSlug = slugify(trimmed);
+  if (!fallbackSlug) return { slug: null, name: null };
+  const fallbackName = trimmed.includes('-')
+    ? fallbackSlug
+        .split('-')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ')
+    : trimmed;
+
+  return { slug: fallbackSlug, name: fallbackName };
+}
+
 /**
  * Pure mapper converting a staged `source_records.rawPayload` into a normalized canonical item draft.
  * Always includes a fallback category SVG so promoted items never render broken media.
@@ -162,27 +207,7 @@ export function buildPromotedItemDraft(input: {
           ? payload.query.trim()
           : null;
 
-  let franchiseSlug: string | null = null;
-  if (rawFranchiseHint) {
-    const normalizedHint = rawFranchiseHint.toLowerCase();
-    if (normalizedHint.includes('alien vs') || normalizedHint.includes('avp')) {
-      franchiseSlug = 'alien-vs-predator';
-    } else if (normalizedHint.includes('street fighter')) {
-      franchiseSlug = 'street-fighter';
-    } else if (normalizedHint.includes('star wars')) {
-      franchiseSlug = 'star-wars';
-    } else if (normalizedHint.includes('terminator')) {
-      franchiseSlug = 'terminator';
-    } else if (normalizedHint.includes('batman')) {
-      franchiseSlug = 'batman';
-    } else if (normalizedHint.includes('predator')) {
-      franchiseSlug = 'predator';
-    } else if (normalizedHint.includes('alien')) {
-      franchiseSlug = 'alien';
-    } else {
-      franchiseSlug = slugify(rawFranchiseHint) || null;
-    }
-  }
+  const { slug: franchiseSlug, name: franchiseName } = resolveCanonicalFranchise(rawFranchiseHint);
 
   const fallbackUrl = CATEGORY_PLACEHOLDER_IMAGES[category];
   const rawImageUrl =
@@ -213,6 +238,7 @@ export function buildPromotedItemDraft(input: {
     manufacturerName,
     manufacturerSlug,
     franchiseSlug,
+    franchiseName,
     releaseYear,
     region:
       typeof payload.region === 'string' && payload.region.trim().length > 0

@@ -5,7 +5,15 @@ import { parseCsvLine, parseCsvRecords } from '@/lib/ingestion/channels/csv';
 import { getEbayBaseUrl, mapEbayItemSummaryToRecord } from '@/lib/ingestion/channels/ebayAu';
 import { buildIgdbCoverUrl, mapIgdbGameToRecord } from '@/lib/ingestion/channels/igdb';
 import { buildTmdbImageUrl, mapTmdbMovieToRecord } from '@/lib/ingestion/channels/tmdb';
-import { buildPromotedItemDraft, slugify } from '@/lib/ingestion/promoter';
+import {
+  buildPromotedListingDraft,
+  matchItemIdByTitleOrBarcode,
+} from '@/lib/ingestion/listingPromoter';
+import {
+  buildPromotedItemDraft,
+  resolveCanonicalFranchise,
+  slugify,
+} from '@/lib/ingestion/promoter';
 import { getChannel, getChannelIds, listChannels } from '@/lib/ingestion/registry';
 import {
   computeMarketEstimateFromSales,
@@ -237,6 +245,90 @@ describe('promotion mapper (source_records -> canonical item draft)', () => {
     expect(fallbackOnly?.images.length).toBe(1);
     expect(fallbackOnly?.images[0].url).toContain('/images/games/');
     expect(fallbackOnly?.manufacturerName).toBe('Unknown Manufacturer');
+  });
+
+  it('normalizes known and brand-new franchise universes for auto-hub creation', () => {
+    expect(resolveCanonicalFranchise('Dragon Ball Z')).toEqual({
+      slug: 'dragon-ball',
+      name: 'Dragon Ball',
+    });
+    expect(resolveCanonicalFranchise('Neon Genesis Evangelion: End of Evangelion')).toEqual({
+      slug: 'neon-genesis-evangelion',
+      name: 'Neon Genesis Evangelion',
+    });
+    expect(resolveCanonicalFranchise('The Matrix')).toEqual({
+      slug: 'the-matrix',
+      name: 'The Matrix',
+    });
+    expect(resolveCanonicalFranchise('Cyberpunk 2077')).toEqual({
+      slug: 'cyberpunk-2077',
+      name: 'Cyberpunk 2077',
+    });
+    expect(resolveCanonicalFranchise(null)).toEqual({ slug: null, name: null });
+  });
+});
+
+describe('eBay AU listing promoter & matcher', () => {
+  it('accepts only active listing payloads and keeps null shipping honest', () => {
+    expect(
+      buildPromotedListingDraft({
+        externalId: 'game:1',
+        externalUrl: 'https://example.com',
+        rawPayload: { recordKind: 'reference', name: 'DOOM', askingPrice: 50 },
+      })
+    ).toBeNull();
+
+    const draft = buildPromotedListingDraft({
+      externalId: 'v1|123|0',
+      externalUrl: 'https://www.ebay.com.au/itm/123?campid=1',
+      rawPayload: {
+        recordKind: 'listing',
+        title: 'NECA AvP Linn Kurosawa 7" Sealed',
+        askingPrice: 89.95,
+        shippingPrice: null,
+        currency: 'AUD',
+        condition: 'New',
+        itemLocationCountry: 'AU',
+        gtin: '0634482515655',
+      },
+    });
+    expect(draft?.shippingPrice).toBeNull();
+    expect(draft?.currency).toBe('AUD');
+    expect(draft?.gtin).toBe('0634482515655');
+  });
+
+  it('prefers exact barcode/SKU match over title tokens and rejects weak matches', () => {
+    const candidates = [
+      {
+        id: 'item-avp-arcade',
+        name: 'Alien vs. Predator (1994 Arcade)',
+        slug: 'avp-arcade',
+        skuOrBarcodes: ['CPS2-AVP-OC'],
+      },
+      {
+        id: 'item-neca-linn',
+        name: 'NECA AvP Major Linn Kurosawa Figure',
+        slug: 'neca-linn',
+        skuOrBarcodes: ['0634482515655'],
+      },
+    ];
+
+    const byBarcode = matchItemIdByTitleOrBarcode(
+      { title: 'Collectible Action Figure Mint Box', gtin: '0634482515655' },
+      candidates
+    );
+    expect(byBarcode).toEqual({ itemId: 'item-neca-linn', method: 'barcode', score: 1 });
+
+    const byTitle = matchItemIdByTitleOrBarcode(
+      { title: 'Capcom Alien vs Predator 1994 Arcade CPS-2 B-Board', gtin: null },
+      candidates
+    );
+    expect(byTitle?.itemId).toBe('item-avp-arcade');
+    expect(byTitle?.method).toBe('title');
+
+    expect(
+      matchItemIdByTitleOrBarcode({ title: 'Random Vintage Chair', gtin: null }, candidates)
+    ).toBeNull();
   });
 });
 

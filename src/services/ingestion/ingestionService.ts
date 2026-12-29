@@ -11,10 +11,20 @@ import {
   manufacturers,
   marketEstimates,
   marketEstimateTiers,
+  priceObservations,
+  productListings,
+  retailers,
   sourceRecords,
 } from '@/db';
+import {
+  buildPromotedListingDraft,
+  matchItemIdByTitleOrBarcode,
+} from '@/lib/ingestion/listingPromoter';
 import { buildPromotedItemDraft } from '@/lib/ingestion/promoter';
-import { computeMarketEstimateFromSales } from '@/lib/ingestion/valuation';
+import {
+  computeMarketEstimateFromSales,
+  hasListingSnapshotChanged,
+} from '@/lib/ingestion/valuation';
 import type { IngestRecordInput } from '@/lib/ingestion/schemas';
 import type { CurrencyCode } from '@/types/collectibles';
 
@@ -216,21 +226,39 @@ export async function promoteSourceRecord(sourceRecordId: string) {
       },
     });
 
-  // Link franchise if slug exists
+  // Resolve or auto-create franchise hub idempotently by slug
   let linkedFranchise = false;
-  if (draft.franchiseSlug) {
+  let createdFranchise = false;
+  if (draft.franchiseSlug && draft.franchiseName) {
     const frRows = await db
       .select({ id: franchises.id })
       .from(franchises)
       .where(eq(franchises.slug, draft.franchiseSlug))
       .limit(1);
+
+    let franchiseId: string;
     if (frRows.length > 0) {
+      franchiseId = frRows[0].id;
+    } else {
+      franchiseId = `fr-${draft.franchiseSlug}`;
       await db
-        .insert(itemFranchises)
-        .values({ itemId: draft.itemId, franchiseId: frRows[0].id })
+        .insert(franchises)
+        .values({
+          id: franchiseId,
+          slug: draft.franchiseSlug,
+          name: draft.franchiseName,
+          description: `Cross-category collectibles hub for the ${draft.franchiseName} universe.`,
+          isMockData: record.isMockData,
+        })
         .onConflictDoNothing();
-      linkedFranchise = true;
+      createdFranchise = true;
     }
+
+    await db
+      .insert(itemFranchises)
+      .values({ itemId: draft.itemId, franchiseId })
+      .onConflictDoNothing();
+    linkedFranchise = true;
   }
 
   // Sync primary + fallback images cleanly
@@ -291,8 +319,199 @@ export async function promoteSourceRecord(sourceRecordId: string) {
     name: draft.name,
     manufacturerId,
     linkedFranchise,
+    createdFranchise,
     imageCount: draft.images.length,
     hasExternalImage: draft.images.some((img) => img.url.startsWith('http')),
+  };
+}
+
+/**
+ * Promotes a staged active listing `source_records` row (e.g., eBay AU Browse API)
+ * into `product_listings` + append-only `price_observations` (only when price/shipping/stock changed).
+ * Never writes into `completed_sales`.
+ */
+export async function promoteListingRecord(
+  sourceRecordId: string,
+  options: { itemId?: string } = {}
+) {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(sourceRecords)
+    .where(eq(sourceRecords.id, sourceRecordId))
+    .limit(1);
+
+  if (rows.length === 0) {
+    return { status: 'not_found' as const };
+  }
+
+  const record = rows[0];
+  if (record.reviewStatus === 'rejected') {
+    return { status: 'rejected' as const, sourceRecordId };
+  }
+
+  const draft = buildPromotedListingDraft({
+    externalId: record.externalId,
+    externalUrl: record.externalUrl,
+    rawPayload: record.rawPayload,
+  });
+
+  if (!draft) {
+    return { status: 'invalid_payload' as const, sourceRecordId };
+  }
+
+  let matchedItemId = options.itemId?.trim() || null;
+  let matchMethod: 'explicit' | 'barcode' | 'title' = 'explicit';
+  let matchScore = 1;
+
+  if (!matchedItemId) {
+    const [itemRows, variantRows] = await Promise.all([
+      db.select({ id: items.id, name: items.name, slug: items.slug }).from(items),
+      db
+        .select({ itemId: itemVariants.itemId, skuOrBarcode: itemVariants.skuOrBarcode })
+        .from(itemVariants),
+    ]);
+
+    const codesByItem = new Map<string, string[]>();
+    for (const v of variantRows) {
+      if (!v.skuOrBarcode) continue;
+      const list = codesByItem.get(v.itemId);
+      if (list) list.push(v.skuOrBarcode);
+      else codesByItem.set(v.itemId, [v.skuOrBarcode]);
+    }
+
+    const match = matchItemIdByTitleOrBarcode(
+      draft,
+      itemRows.map((i) => ({
+        id: i.id,
+        name: i.name,
+        slug: i.slug,
+        skuOrBarcodes: codesByItem.get(i.id) ?? [],
+      }))
+    );
+
+    if (!match) {
+      return { status: 'unmatched_item' as const, sourceRecordId, title: draft.title };
+    }
+
+    matchedItemId = match.itemId;
+    matchMethod = match.method;
+    matchScore = match.score;
+  }
+
+  // Ensure live AU retailer exists
+  const retailerId = 'ret-ebay-au-live';
+  await db
+    .insert(retailers)
+    .values({
+      id: retailerId,
+      slug: 'ebay-australia-live',
+      name: 'eBay Australia',
+      country: 'AU',
+      websiteUrl: 'https://www.ebay.com.au',
+      affiliateNetwork: 'eBay Partner Network',
+      isActive: true,
+      isMockData: false,
+    })
+    .onConflictDoNothing();
+
+  const existingRows = await db
+    .select()
+    .from(productListings)
+    .where(
+      and(
+        eq(productListings.retailerId, retailerId),
+        eq(productListings.externalListingId, draft.externalListingId)
+      )
+    )
+    .limit(1);
+
+  const existing = existingRows[0] ?? null;
+  const listingId = existing?.id ?? `lst-ebay-${crypto.createHash('sha1').update(draft.externalListingId).digest('hex').slice(0, 12)}`;
+  const now = new Date();
+
+  const changed = hasListingSnapshotChanged(
+    existing
+      ? {
+          askingPrice: Number(existing.askingPrice),
+          shippingPrice: existing.shippingPrice === null ? null : Number(existing.shippingPrice),
+          inStock: existing.inStock,
+        }
+      : null,
+    {
+      askingPrice: draft.askingPrice,
+      shippingPrice: draft.shippingPrice,
+      inStock: true,
+    }
+  );
+
+  await db
+    .insert(productListings)
+    .values({
+      id: listingId,
+      itemId: matchedItemId,
+      retailerId,
+      sourceRecordId: record.id,
+      externalListingId: draft.externalListingId,
+      title: draft.title,
+      askingPrice: toNumericString(draft.askingPrice),
+      shippingPrice: draft.shippingPrice !== null ? toNumericString(draft.shippingPrice) : null,
+      currency: draft.currency,
+      condition: draft.condition,
+      completeness: draft.completeness,
+      region: draft.region,
+      inStock: true,
+      listingUrl: draft.listingUrl,
+      lastCheckedAt: now,
+      isMockData: false,
+    })
+    .onConflictDoUpdate({
+      target: productListings.id,
+      set: {
+        itemId: matchedItemId,
+        title: draft.title,
+        askingPrice: toNumericString(draft.askingPrice),
+        shippingPrice: draft.shippingPrice !== null ? toNumericString(draft.shippingPrice) : null,
+        currency: draft.currency,
+        condition: draft.condition,
+        completeness: draft.completeness,
+        region: draft.region,
+        inStock: true,
+        listingUrl: draft.listingUrl,
+        lastCheckedAt: now,
+        updatedAt: now,
+      },
+    });
+
+  if (changed) {
+    await db.insert(priceObservations).values({
+      id: `obs-${crypto.randomUUID()}`,
+      listingId,
+      askingPrice: toNumericString(draft.askingPrice),
+      shippingPrice: draft.shippingPrice !== null ? toNumericString(draft.shippingPrice) : null,
+      currency: draft.currency,
+      inStock: true,
+      observedAt: now,
+    });
+  }
+
+  await db
+    .update(sourceRecords)
+    .set({
+      reviewStatus: 'approved',
+      reviewedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(sourceRecords.id, record.id));
+
+  return {
+    status: 'promoted' as const,
+    sourceRecordId: record.id,
+    listingId,
+    itemId: matchedItemId,
+    matchMethod,
+    matchScore,
+    observationRecorded: changed,
   };
 }
 
