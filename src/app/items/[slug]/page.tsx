@@ -26,6 +26,7 @@ import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 import { MarketRangeGauge, SalesPriceSparkline } from '@/components/marketplace/PriceVisuals';
 import CollectionActionButtons from '@/components/common/CollectionActionButtons';
 import ItemListingsPanel from '@/components/marketplace/ItemListingsPanel';
+import MarketplaceDeepLinks from '@/components/marketplace/MarketplaceDeepLinks';
 import {
   CATEGORY_LABELS,
   formatAttributeLabel,
@@ -58,6 +59,11 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
     typeof rawAttrs.trailerYouTubeKey === 'string' ? rawAttrs.trailerYouTubeKey : null;
   const trailerTitle =
     typeof rawAttrs.trailerTitle === 'string' ? rawAttrs.trailerTitle : undefined;
+  const alternativeNames = Array.isArray(rawAttrs.alternativeNames)
+    ? rawAttrs.alternativeNames.filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+    : undefined;
+  const primaryBarcode =
+    item.variants?.find((v) => v.skuOrBarcode)?.skuOrBarcode ?? null;
   const hiddenSpecKeys = new Set(['trailerYouTubeKey', 'trailerTitle', 'trailerUrl']);
 
   const lowestAskingPrice =
@@ -361,6 +367,14 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
       </Grid>
 
       <ItemListingsPanel listings={listings} />
+
+      <MarketplaceDeepLinks
+        itemName={item.name}
+        category={item.category}
+        releaseYear={item.releaseYear}
+        alternativeNames={alternativeNames}
+        skuOrBarcode={primaryBarcode}
+      />
 
       {relatedItems.length > 0 && (
         <>
