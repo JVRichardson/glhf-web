@@ -17,6 +17,7 @@
   - UI Components (`src/components/`) and App Pages (`src/app/`) MUST NEVER import JSON mock datasets directly.
   - Always route data access through typed Services (`src/services/`) and Repositories (`src/data/repositories/`) backed by `src/types/collectibles.ts`.
   - Separate universal item attributes from `categoryAttributes` (`VideoGameAttributes`, `ToyFigureAttributes`, `MovieTvAttributes`, `HardwareAttributes`).
+- **Per-Channel Ingestion Architecture:** Keep every external data source ("channel") isolated under `src/lib/ingestion/channels/<channel>.ts` implementing `SourceChannel` (`src/lib/ingestion/types.ts`), registered in `src/lib/ingestion/registry.ts`, and executed via the shared runner (`src/lib/ingestion/runner.ts` / `scripts/ingest/run.ts`). Never mix source-specific API fetching or parsing across channels.
 - **Pricing & Data Integrity Rules:**
   - Never treat an active retailer asking price as confirmed market value.
   - Always track and display **Current Asking Listings**, **Confirmed Completed Sales**, and **Estimated Market Value** separately.
