@@ -1,69 +1,301 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from 'next/link';
+import {
+  Container,
+  Typography,
+  Box,
+  TextField,
+  Button,
+  Grid,
+  Alert,
+  Stack,
+  Chip,
+  Paper,
+} from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
+import SmartToyIcon from '@mui/icons-material/SmartToy';
+import MovieFilterIcon from '@mui/icons-material/MovieFilter';
+import MemoryIcon from '@mui/icons-material/Memory';
+import BoltIcon from '@mui/icons-material/Bolt';
+import { discoveryService } from '@/services/search/discoveryService';
+import { dashboardService } from '@/services/dashboard/dashboardService';
+import ItemCard from '@/components/catalogue/ItemCard';
+import { formatCurrency } from '@/utils/formatters';
 
-export default function Home() {
+const POPULAR_SEARCHES = ['Alien vs. Predator', 'Street Fighter', 'Star Wars', 'Batman', 'Terminator'];
+
+export default async function HomePage() {
+  const [featuredItems, summary] = await Promise.all([
+    discoveryService.searchItems(),
+    dashboardService.getDashboardSummary(),
+  ]);
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <Container maxWidth="lg">
+      <Alert severity="info" variant="outlined" sx={{ mb: 3 }}>
+        <strong>Phase 1–4 Preview:</strong> All catalogue records, Australian retailer listings, and AUD market valuations shown below are clearly marked mock data.
+      </Alert>
+
+      {/* Top Bento Row: 8-Col Hero Search + 4-Col Market Telemetry */}
+      <Grid container spacing={2.5} sx={{ mb: 2.5 }}>
+        <Grid size={{ xs: 12, md: 8 }}>
+          <Paper
+            variant="outlined"
+            sx={{
+              p: { xs: 3, md: 4 },
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              position: 'relative',
+              overflow: 'hidden',
+              background:
+                'radial-gradient(circle at 90% 10%, rgba(56, 189, 248, 0.14), transparent 50%)',
+            }}
           >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <Box>
+              <Chip
+                label="CROSS-CATEGORY COLLECTIBLES ARCHIVE · AU"
+                size="small"
+                color="primary"
+                variant="outlined"
+                sx={{ mb: 2, fontFamily: 'monospace', fontSize: '0.72rem' }}
+              />
+
+              <Typography
+                variant="h3"
+                component="h1"
+                gutterBottom
+                sx={{ fontWeight: 800, fontSize: { xs: '1.75rem', md: '2.35rem' }, lineHeight: 1.15 }}
+              >
+                Discover, Research & Compare Collectibles Across Every Universe
+              </Typography>
+
+              <Typography variant="body1" color="text.secondary" sx={{ mb: 3, maxWidth: 620 }}>
+                One interconnected catalogue linking retro arcade PCBs, action figures, 4K editions, and Australian retailer listings by franchise, character, and maker.
+              </Typography>
+            </Box>
+
+            <Box>
+              <Box component="form" action="/search" method="GET" sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
+                <TextField
+                  name="q"
+                  fullWidth
+                  size="small"
+                  placeholder='Search "Alien vs. Predator", "CPS-2", "Darth Vader", "Ryu"...'
+                />
+                <Button type="submit" variant="contained" startIcon={<SearchIcon />} sx={{ px: 3 }}>
+                  Search
+                </Button>
+              </Box>
+
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
+                <Typography variant="caption" color="text.secondary">Trending:</Typography>
+                {POPULAR_SEARCHES.map((term) => (
+                  <Link key={term} href={`/search?q=${encodeURIComponent(term)}`} style={{ textDecoration: 'none' }}>
+                    <Chip label={term} clickable size="small" variant="outlined" />
+                  </Link>
+                ))}
+              </Stack>
+            </Box>
+          </Paper>
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Paper
+            variant="outlined"
+            sx={{
+              p: 3,
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              background:
+                'radial-gradient(circle at 15% 90%, rgba(245, 158, 11, 0.12), transparent 55%)',
+            }}
           >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <Box>
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                  <BoltIcon color="secondary" fontSize="small" />
+                  <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                    Live Catalogue Telemetry
+                  </Typography>
+                </Stack>
+                <Chip label="AUD" size="small" color="secondary" variant="outlined" sx={{ fontFamily: 'monospace' }} />
+              </Stack>
+
+              <Box sx={{ mb: 2.5 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  TRACKED MEDIAN INDEX
+                </Typography>
+                <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: 'monospace', color: 'primary.main' }}>
+                  {formatCurrency(summary.totalEstimatedCatalogueMedianAUD, 'AUD')}
+                </Typography>
+              </Box>
+
+              <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+                <Grid size={4}>
+                  <Paper variant="outlined" sx={{ p: 1.25, textAlign: 'center' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
+                      {summary.totalItems}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
+                      ITEMS
+                    </Typography>
+                  </Paper>
+                </Grid>
+                <Grid size={4}>
+                  <Paper variant="outlined" sx={{ p: 1.25, textAlign: 'center' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
+                      {summary.totalFranchises}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
+                      HUBS
+                    </Typography>
+                  </Paper>
+                </Grid>
+                <Grid size={4}>
+                  <Paper variant="outlined" sx={{ p: 1.25, textAlign: 'center' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
+                      {summary.totalActiveListings}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
+                      LISTINGS
+                    </Typography>
+                  </Paper>
+                </Grid>
+              </Grid>
+            </Box>
+
+            <Link href="/dashboard" style={{ textDecoration: 'none' }}>
+              <Button variant="outlined" fullWidth startIcon={<DashboardOutlinedIcon />}>
+                Open Market Dashboard
+              </Button>
+            </Link>
+          </Paper>
+        </Grid>
+      </Grid>
+
+      {/* Middle Bento Row: Asymmetric Category Launchers */}
+      <Grid container spacing={2.5} sx={{ mb: 5 }}>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Link href="/search?category=video-games" style={{ textDecoration: 'none' }}>
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 3,
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                transition: 'border-color 0.18s ease, transform 0.18s ease',
+                '&:hover': { borderColor: 'primary.main', transform: 'translateY(-2px)' },
+              }}
+            >
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                <SportsEsportsIcon color="primary" sx={{ fontSize: 34 }} />
+                <Chip label="Core Focus" size="small" color="primary" variant="outlined" />
+              </Stack>
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                  Video Games & Arcade PCBs
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Explore Capcom CPS-1 & CPS-2 arcade boards, Midway Y-Unit shooters, and Australian PAL console releases.
+                </Typography>
+              </Box>
+            </Paper>
+          </Link>
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 4, md: 2 }}>
+          <Link href="/search?category=toys-figures" style={{ textDecoration: 'none' }}>
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 2.5,
+                height: '100%',
+                transition: 'border-color 0.18s ease, transform 0.18s ease',
+                '&:hover': { borderColor: 'secondary.main', transform: 'translateY(-2px)' },
+              }}
+            >
+              <SmartToyIcon color="secondary" sx={{ fontSize: 30, mb: 1.5 }} />
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.25, mb: 0.5 }}>
+                Toys & Figures
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                NECA 7&quot; &amp; vintage Kenner
+              </Typography>
+            </Paper>
+          </Link>
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 4, md: 2 }}>
+          <Link href="/search?category=movies-tv" style={{ textDecoration: 'none' }}>
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 2.5,
+                height: '100%',
+                transition: 'border-color 0.18s ease, transform 0.18s ease',
+                '&:hover': { borderColor: 'primary.main', transform: 'translateY(-2px)' },
+              }}
+            >
+              <MovieFilterIcon color="primary" sx={{ fontSize: 30, mb: 1.5 }} />
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.25, mb: 0.5 }}>
+                Movies &amp; 4K
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Region B Blu-ray &amp; Steelbooks
+              </Typography>
+            </Paper>
+          </Link>
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 4, md: 2 }}>
+          <Link href="/search?category=gaming-hardware" style={{ textDecoration: 'none' }}>
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 2.5,
+                height: '100%',
+                transition: 'border-color 0.18s ease, transform 0.18s ease',
+                '&:hover': { borderColor: 'secondary.main', transform: 'translateY(-2px)' },
+              }}
+            >
+              <MemoryIcon color="secondary" sx={{ fontSize: 30, mb: 1.5 }} />
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.25, mb: 0.5 }}>
+                Hardware
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                CPS-2 &amp; Neo Geo MVS boards
+              </Typography>
+            </Paper>
+          </Link>
+        </Grid>
+      </Grid>
+
+      {/* Featured Cross-Category Bento Showcase */}
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
+        <Typography variant="h5" component="h2" sx={{ fontWeight: 700 }}>
+          Featured Cross-Category Catalogue ({featuredItems.length})
+        </Typography>
+        <Link href="/franchises" style={{ textDecoration: 'none' }}>
+          <Button size="small" variant="text">
+            Browse All Franchises →
+          </Button>
+        </Link>
+      </Stack>
+
+      <Grid container spacing={3}>
+        {featuredItems.slice(0, 5).map((item, idx) => (
+          <Grid key={item.id} size={{ xs: 12, sm: 6, md: idx === 0 ? 8 : 4 }}>
+            <ItemCard item={item} relationBadge={idx === 0 ? 'Featured Spotlight' : undefined} />
+          </Grid>
+        ))}
+      </Grid>
+    </Container>
   );
 }

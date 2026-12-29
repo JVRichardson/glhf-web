@@ -1,0 +1,270 @@
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import {
+  Container,
+  Typography,
+  Chip,
+  Stack,
+  Grid,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Button,
+  Divider,
+  Box,
+} from '@mui/material';
+import { discoveryService } from '@/services/search/discoveryService';
+import ItemCard from '@/components/catalogue/ItemCard';
+import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
+import { MarketRangeGauge, SalesPriceSparkline } from '@/components/marketplace/PriceVisuals';
+import CollectionActionButtons from '@/components/common/CollectionActionButtons';
+import CollectibleImage from '@/components/common/CollectibleImage';
+import ItemListingsPanel from '@/components/marketplace/ItemListingsPanel';
+import { CATEGORY_LABELS, formatCurrency } from '@/utils/formatters';
+
+interface ItemDetailPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+async function ItemDetailContent({ params }: ItemDetailPageProps) {
+  const { slug } = await params;
+  const bundle = await discoveryService.getItemDetailBySlug(slug);
+
+  if (!bundle) {
+    notFound();
+  }
+
+  const { item, franchises, characters, manufacturer, relatedItems, listings, completedSales, marketEstimate } = bundle;
+
+  const lowestAskingPrice =
+    listings.length > 0
+      ? Math.min(...listings.map((entry) => entry.listing.askingPrice))
+      : undefined;
+
+  return (
+    <>
+      <Paper variant="outlined" sx={{ overflow: 'hidden', mb: 4 }}>
+        <CollectibleImage src={item.images[0]} fallbackSrc={item.images[1]} alt={item.name} height={260} />
+        <Box sx={{ p: 4 }}>
+          <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.5 }}>
+            <Chip label={CATEGORY_LABELS[item.category]} color="primary" size="small" />
+            <Chip label={item.subcategory} variant="outlined" size="small" />
+            {manufacturer && (
+              <Link href={`/manufacturers/${manufacturer.slug}`} style={{ textDecoration: 'none' }}>
+                <Chip label={`Maker: ${manufacturer.name}`} clickable size="small" />
+              </Link>
+            )}
+            <Chip label="Mock Record" color="warning" size="small" variant="outlined" />
+          </Stack>
+
+          <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
+            {item.name}
+          </Typography>
+
+          <Box sx={{ mb: 2.5 }}>
+            <CollectionActionButtons
+              itemId={item.id}
+              itemName={item.name}
+              defaultEstimatedPrice={marketEstimate?.estimatedMedian ?? 0}
+            />
+          </Box>
+
+          <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+            {item.description}
+          </Typography>
+
+          <Grid container spacing={3}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700 }}>
+                Category Specifications
+              </Typography>
+              <Stack spacing={0.75}>
+                <Typography variant="body2"><strong>Release Year:</strong> {item.releaseYear}</Typography>
+                <Typography variant="body2"><strong>Region:</strong> {item.region}</Typography>
+                {Object.entries(item.categoryAttributes).map(([key, value]) => (
+                  <Typography key={key} variant="body2">
+                    <strong>{key}:</strong> {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                  </Typography>
+                ))}
+              </Stack>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700 }}>
+                Franchises &amp; Characters
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
+                {franchises.map((f) => (
+                  <Link key={f.id} href={`/franchises/${f.slug}`} style={{ textDecoration: 'none' }}>
+                    <Chip label={`Franchise: ${f.name}`} clickable size="small" color="secondary" />
+                  </Link>
+                ))}
+                {characters.map((c) => (
+                  <Link key={c.id} href={`/characters/${c.slug}`} style={{ textDecoration: 'none' }}>
+                    <Chip label={`Character: ${c.name}`} clickable size="small" variant="outlined" />
+                  </Link>
+                ))}
+              </Stack>
+            </Grid>
+          </Grid>
+        </Box>
+      </Paper>
+
+      <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600 }}>
+        Marketplace &amp; Valuation (AUD · Mock Data)
+      </Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+        Asking prices, confirmed completed sales, and estimated market values are tracked separately.
+      </Typography>
+
+      {/* Condition-Tiered Price Matrix */}
+      {marketEstimate?.conditionTiers && marketEstimate.conditionTiers.length > 0 && (
+        <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
+          <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 700 }}>
+            Condition-Tiered Valuation Matrix (Estimated AUD Medians)
+          </Typography>
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            {marketEstimate.conditionTiers.map((tier) => (
+              <Grid key={tier.tierLabel} size={{ xs: 12, sm: 4 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 2,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    bgcolor: 'rgba(148, 163, 184, 0.04)',
+                    height: '100%',
+                  }}
+                >
+                  <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700, textTransform: 'uppercase' }}>
+                    {tier.tierLabel}
+                  </Typography>
+                  <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: 'monospace', my: 0.5 }}>
+                    {formatCurrency(tier.estimatedMedian, marketEstimate.currency)}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {tier.completenessNote} · {tier.sampleCount} mock comps
+                  </Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </Paper>
+      )}
+
+      <Grid container spacing={3} sx={{ mb: 4 }}>
+        <Grid size={{ xs: 12, md: 5 }}>
+          <Paper variant="outlined" sx={{ p: 3, height: '100%' }}>
+            <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 700 }}>
+              Primary Reference Market Band
+            </Typography>
+            {marketEstimate ? (
+              <Stack spacing={1.25}>
+                <Typography variant="h4" color="primary" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
+                  {formatCurrency(marketEstimate.estimatedMedian, marketEstimate.currency)}
+                </Typography>
+
+                <MarketRangeGauge
+                  low={marketEstimate.estimatedLow}
+                  median={marketEstimate.estimatedMedian}
+                  high={marketEstimate.estimatedHigh}
+                  askingPrice={lowestAskingPrice}
+                  currency={marketEstimate.currency}
+                />
+
+                <Typography variant="caption" color="text.secondary">
+                  Baseline: {marketEstimate.condition} ({marketEstimate.completeness}) · Based on {marketEstimate.comparableSalesCount} mock sales
+                  {lowestAskingPrice !== undefined && ` · Dot indicates lowest active base ask (${formatCurrency(lowestAskingPrice)})`}
+                </Typography>
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No market estimate available yet for this item.
+              </Typography>
+            )}
+          </Paper>
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 7 }}>
+          <Paper variant="outlined" sx={{ p: 3, height: '100%' }}>
+            <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 700 }}>
+              Confirmed Completed Sales (Historical)
+            </Typography>
+            {completedSales.length > 0 ? (
+              <>
+                <SalesPriceSparkline sales={completedSales} />
+                <TableContainer sx={{ mt: 2 }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Sold Date</TableCell>
+                        <TableCell>Condition</TableCell>
+                        <TableCell>Completeness</TableCell>
+                        <TableCell align="right">Confirmed Sold Price</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {completedSales.map((sale) => (
+                        <TableRow key={sale.id}>
+                          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{sale.soldDate}</TableCell>
+                          <TableCell>{sale.condition}</TableCell>
+                          <TableCell>{sale.completeness}</TableCell>
+                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
+                            <strong>{formatCurrency(sale.soldPrice, sale.currency)}</strong>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No confirmed completed sale records yet.
+              </Typography>
+            )}
+          </Paper>
+        </Grid>
+      </Grid>
+
+      <ItemListingsPanel listings={listings} />
+
+      {relatedItems.length > 0 && (
+        <>
+          <Divider sx={{ mb: 4 }} />
+          <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600 }}>
+            Related Collectibles Across Categories
+          </Typography>
+          <Grid container spacing={3}>
+            {relatedItems.map(({ item: relItem, relationLabel }) => (
+              <Grid key={relItem.id} size={{ xs: 12, sm: 6, md: 4 }}>
+                <ItemCard item={relItem} relationBadge={relationLabel} />
+              </Grid>
+            ))}
+          </Grid>
+        </>
+      )}
+    </>
+  );
+}
+
+export default function ItemDetailPage({ params }: ItemDetailPageProps) {
+  return (
+    <Container maxWidth="lg">
+      <Link href="/search" style={{ textDecoration: 'none' }}>
+        <Button size="small" sx={{ mb: 2 }}>
+          ← Back to Search
+        </Button>
+      </Link>
+
+      <Suspense fallback={<DetailHeaderSkeleton />}>
+        <ItemDetailContent params={params} />
+      </Suspense>
+    </Container>
+  );
+}

@@ -1,0 +1,662 @@
+[
+  {
+    "id": "item-avp-arcade-1994",
+    "slug": "alien-vs-predator-arcade-cps2-1994",
+    "name": "Alien vs. Predator (1994 Arcade)",
+    "description": "Capcom's acclaimed 3-player side-scrolling beat-'em-up running on the CP System II arcade board.",
+    "category": "video-games",
+    "subcategory": "Arcade",
+    "manufacturerId": "mfr-capcom",
+    "franchiseIds": [
+      "fr-avp",
+      "fr-alien",
+      "fr-predator"
+    ],
+    "characterIds": [
+      "ch-linn-kurosawa",
+      "ch-predator-warrior",
+      "ch-xenomorph"
+    ],
+    "releaseYear": 1994,
+    "region": "World / Oceania",
+    "images": [
+      "/images/games/avp-arcade-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "platform": "Arcade (CPS-2)",
+      "developer": "Capcom",
+      "publisher": "Capcom",
+      "genre": [
+        "Beat 'em up",
+        "Action"
+      ],
+      "arcadeBoard": "Capcom CP System II (CPS-2)",
+      "players": "1-3 Co-op"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-neca-avp-linn-kurosawa",
+        "type": "related_to",
+        "label": "Official Action Figure"
+      },
+      {
+        "targetItemId": "item-cps2-a-board",
+        "type": "compatible_with",
+        "label": "Requires CPS-2 Motherboard"
+      },
+      {
+        "targetItemId": "item-avp-2004-bluray",
+        "type": "related_to",
+        "label": "Franchise Film"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-28T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-neca-avp-linn-kurosawa",
+    "slug": "neca-avp-arcade-major-linn-kurosawa-7-inch",
+    "name": "NECA AvP Arcade Major Linn Kurosawa 7\" Scale Figure",
+    "description": "7-inch articulated action figure featuring arcade cell-shaded paint deco, katana, and pulse pistol accessories.",
+    "category": "toys-figures",
+    "subcategory": "Action figures",
+    "manufacturerId": "mfr-neca",
+    "franchiseIds": [
+      "fr-avp"
+    ],
+    "characterIds": [
+      "ch-linn-kurosawa"
+    ],
+    "releaseYear": 2019,
+    "region": "International",
+    "images": [
+      "/images/toys/neca-linn-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "productSeries": "Alien vs. Predator Arcade Appearance",
+      "scale": "7-inch (1:10)",
+      "material": "PVC / ABS",
+      "packagingType": "Window Box with Opening Flap"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-avp-arcade-1994",
+        "type": "based_on",
+        "label": "Based on 1994 Arcade Game"
+      },
+      {
+        "targetItemId": "item-neca-avp-razor-claws",
+        "type": "part_of_series",
+        "label": "Same NECA Arcade Wave"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-28T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-neca-avp-razor-claws",
+    "slug": "neca-avp-arcade-razor-claws-xenomorph",
+    "name": "NECA AvP Arcade Razor Claws Xenomorph 9\" Figure",
+    "description": "Deluxe arcade-deco Xenomorph boss figure with articulated tail and extendable inner jaw.",
+    "category": "toys-figures",
+    "subcategory": "Action figures",
+    "manufacturerId": "mfr-neca",
+    "franchiseIds": [
+      "fr-avp",
+      "fr-alien"
+    ],
+    "characterIds": [
+      "ch-xenomorph"
+    ],
+    "releaseYear": 2019,
+    "region": "International",
+    "images": [
+      "/images/toys/neca-razor-claws-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "productSeries": "Alien vs. Predator Arcade Appearance",
+      "scale": "9-inch Deluxe",
+      "material": "PVC / ABS",
+      "packagingType": "Window Box"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-avp-arcade-1994",
+        "type": "based_on",
+        "label": "Boss Character from 1994 Game"
+      },
+      {
+        "targetItemId": "item-neca-avp-linn-kurosawa",
+        "type": "part_of_series",
+        "label": "Same NECA Arcade Wave"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-28T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-avp-2004-bluray",
+    "slug": "alien-vs-predator-2004-unrated-bluray-au",
+    "name": "AVP: Alien vs. Predator (2004) Unrated Blu-ray (Region B)",
+    "description": "Australian Region B Blu-ray edition containing both Theatrical and Unrated cuts with commentary.",
+    "category": "movies-tv",
+    "subcategory": "Blu-ray",
+    "manufacturerId": "mfr-fox",
+    "franchiseIds": [
+      "fr-avp",
+      "fr-alien",
+      "fr-predator"
+    ],
+    "characterIds": [
+      "ch-xenomorph",
+      "ch-predator-warrior"
+    ],
+    "releaseYear": 2008,
+    "region": "AU / Region B",
+    "images": [
+      "/images/movies/avp-bluray-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "director": "Paul W. S. Anderson",
+      "studio": "20th Century Fox",
+      "runtimeMinutes": 109,
+      "format": "Blu-ray",
+      "edition": "Unrated Edition"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-avp-arcade-1994",
+        "type": "related_to",
+        "label": "Related Franchise Game"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-28T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-cps2-a-board",
+    "slug": "capcom-cps2-a-motherboard-oceania",
+    "name": "Capcom CP System II (CPS-2) A-Board Motherboard",
+    "description": "Base JAMMA-compatible arcade motherboard required to run region-matched CPS-2 B-board game cartridges.",
+    "category": "gaming-hardware",
+    "subcategory": "Arcade boards",
+    "manufacturerId": "mfr-capcom",
+    "franchiseIds": [],
+    "characterIds": [],
+    "releaseYear": 1993,
+    "region": "Oceania / Asia",
+    "images": [
+      "/images/hardware/cps2-aboard-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "hardwareType": "Arcade Board",
+      "manufacturer": "Capcom",
+      "regionLock": "Green / Oceania & Asia",
+      "specs": {
+        "CPU": "Motorola 68000 @ 16 MHz",
+        "Audio": "QSound Stereo"
+      }
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-avp-arcade-1994",
+        "type": "compatible_with",
+        "label": "Compatible Game Cartridge"
+      },
+      {
+        "targetItemId": "item-ssf2t-arcade-cps2",
+        "type": "compatible_with",
+        "label": "Compatible Game Cartridge"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-28T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-sf2-ce-cps1",
+    "slug": "street-fighter-ii-champion-edition-cps1-pcb",
+    "name": "Street Fighter II': Champion Edition (1992 CPS-1 PCB)",
+    "description": "Original Capcom CP System I multi-tier arcade PCB stack featuring playable Grand Masters and mirror matches.",
+    "category": "video-games",
+    "subcategory": "Arcade",
+    "manufacturerId": "mfr-capcom",
+    "franchiseIds": [
+      "fr-street-fighter"
+    ],
+    "characterIds": [
+      "ch-ryu"
+    ],
+    "releaseYear": 1992,
+    "region": "World / JAMMA",
+    "images": [
+      "/images/games/sf2ce-pcb-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "platform": "Arcade (CPS-1)",
+      "developer": "Capcom",
+      "publisher": "Capcom",
+      "genre": [
+        "Fighting"
+      ],
+      "arcadeBoard": "Capcom CP System I (CPS-1)",
+      "players": "1-2 Versus"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-ssf2t-arcade-cps2",
+        "type": "sequel_to",
+        "label": "Succeeded by Super Turbo"
+      },
+      {
+        "targetItemId": "item-neca-sf-ryu-figure",
+        "type": "related_to",
+        "label": "Official Ryu Action Figure"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-ssf2t-arcade-cps2",
+    "slug": "super-street-fighter-ii-turbo-cps2-1994",
+    "name": "Super Street Fighter II Turbo (1994 CPS-2 B-Board)",
+    "description": "Tournament-standard CPS-2 entry introducing Super Combos, air combos, and hidden challenger Akuma.",
+    "category": "video-games",
+    "subcategory": "Arcade",
+    "manufacturerId": "mfr-capcom",
+    "franchiseIds": [
+      "fr-street-fighter"
+    ],
+    "characterIds": [
+      "ch-ryu"
+    ],
+    "releaseYear": 1994,
+    "region": "Oceania / Green Board",
+    "images": [
+      "/images/games/ssf2t-cps2-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "platform": "Arcade (CPS-2)",
+      "developer": "Capcom",
+      "publisher": "Capcom",
+      "genre": [
+        "Fighting"
+      ],
+      "arcadeBoard": "Capcom CP System II (CPS-2)",
+      "players": "1-2 Versus"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-cps2-a-board",
+        "type": "compatible_with",
+        "label": "Requires CPS-2 A-Board"
+      },
+      {
+        "targetItemId": "item-sf2-ce-cps1",
+        "type": "prequel_to",
+        "label": "Follows Champion Edition"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-neca-sf-ryu-figure",
+    "slug": "neca-street-fighter-iv-ryu-7-inch-figure",
+    "name": "NECA Street Fighter IV Ryu 7\" Articulated Figure",
+    "description": "7-inch collectible figure of Ryu in classic white karate gi with interchangeable hands and Hadouken fireball effect.",
+    "category": "toys-figures",
+    "subcategory": "Action figures",
+    "manufacturerId": "mfr-neca",
+    "franchiseIds": [
+      "fr-street-fighter"
+    ],
+    "characterIds": [
+      "ch-ryu"
+    ],
+    "releaseYear": 2009,
+    "region": "International",
+    "images": [
+      "/images/toys/neca-ryu-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "productSeries": "Street Fighter IV Series 1",
+      "scale": "7-inch (1:10)",
+      "material": "PVC / ABS",
+      "packagingType": "Clamshell Blister"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-sf2-ce-cps1",
+        "type": "related_to",
+        "label": "Arcade Origin"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-kenner-darth-vader-1978",
+    "slug": "kenner-star-wars-darth-vader-12-back-1978",
+    "name": "Kenner Star Wars Darth Vader 3.75\" Figure (1978 Vintage)",
+    "description": "Original 1978 Kenner 3.75-inch vintage action figure featuring vinyl cape and telescoping red lightsaber.",
+    "category": "toys-figures",
+    "subcategory": "Action figures",
+    "manufacturerId": "mfr-kenner",
+    "franchiseIds": [
+      "fr-star-wars"
+    ],
+    "characterIds": [
+      "ch-darth-vader"
+    ],
+    "releaseYear": 1978,
+    "region": "US / Australia Toltoys",
+    "images": [
+      "/images/toys/kenner-vader-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "productSeries": "Star Wars Vintage 12-Back",
+      "scale": "3.75-inch",
+      "material": "Injection-Molded Plastic / Vinyl",
+      "packagingType": "Punched Cardback"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-star-wars-anh-4k-uhd",
+        "type": "based_on",
+        "label": "Original 1977 Film"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-star-wars-anh-4k-uhd",
+    "slug": "star-wars-episode-iv-a-new-hope-4k-uhd-au",
+    "name": "Star Wars: Episode IV - A New Hope (4K UHD + Blu-ray AU)",
+    "description": "Australian 4K Ultra HD + Blu-ray collector release with Dolby Atmos audio and archival bonus disc.",
+    "category": "movies-tv",
+    "subcategory": "4K UHD",
+    "manufacturerId": "mfr-fox",
+    "franchiseIds": [
+      "fr-star-wars"
+    ],
+    "characterIds": [
+      "ch-darth-vader"
+    ],
+    "releaseYear": 2020,
+    "region": "AU / Region Free 4K",
+    "images": [
+      "/images/movies/sw-anh-4k-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "director": "George Lucas",
+      "studio": "Lucasfilm / 20th Century Fox",
+      "runtimeMinutes": 121,
+      "format": "4K UHD",
+      "edition": "3-Disc Collector Slipcover"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-kenner-darth-vader-1978",
+        "type": "related_to",
+        "label": "Original Vintage Toy Line"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-batman-1989-sega-megadrive",
+    "slug": "batman-1989-sega-mega-drive-pal-au",
+    "name": "Batman: The Video Game (1990 Sega Mega Drive PAL)",
+    "description": "Sunsoft's side-scrolling action platformer based on Tim Burton's 1989 film, released for Australian PAL Mega Drive.",
+    "category": "video-games",
+    "subcategory": "Console games",
+    "manufacturerId": "mfr-sega",
+    "franchiseIds": [
+      "fr-batman"
+    ],
+    "characterIds": [
+      "ch-batman"
+    ],
+    "releaseYear": 1990,
+    "region": "PAL / Australia",
+    "images": [
+      "/images/games/batman-md-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "platform": "Sega Mega Drive",
+      "developer": "Sunsoft",
+      "publisher": "Sunsoft / Sega",
+      "genre": [
+        "Action",
+        "Platformer"
+      ],
+      "players": "1 Player"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-batman-1989-4k-steelbook",
+        "type": "based_on",
+        "label": "Based on 1989 Film"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-batman-1989-4k-steelbook",
+    "slug": "batman-1989-4k-uhd-steelbook-edition",
+    "name": "Batman (1989) 4K Ultra HD + Blu-ray Steelbook",
+    "description": "Limited-edition metallic Steelbook featuring Michael Keaton's Batman and Jack Nicholson's Joker.",
+    "category": "movies-tv",
+    "subcategory": "Special editions",
+    "manufacturerId": "mfr-warner",
+    "franchiseIds": [
+      "fr-batman"
+    ],
+    "characterIds": [
+      "ch-batman"
+    ],
+    "releaseYear": 2019,
+    "region": "AU / Region Free 4K",
+    "images": [
+      "/images/movies/batman-89-steelbook-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "director": "Tim Burton",
+      "studio": "Warner Bros.",
+      "runtimeMinutes": 126,
+      "format": "4K UHD",
+      "edition": "Limited Steelbook"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-batman-1989-sega-megadrive",
+        "type": "related_to",
+        "label": "1990 Movie Tie-In Game"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-t2-arcade-midway-pcb",
+    "slug": "terminator-2-judgment-day-1991-midway-arcade-pcb",
+    "name": "Terminator 2: Judgment Day (1991 Midway Y-Unit Arcade PCB)",
+    "description": "Midway's positional-gun rail shooter arcade PCB featuring digitized film actors and voice clips.",
+    "category": "video-games",
+    "subcategory": "Arcade",
+    "manufacturerId": "mfr-midway",
+    "franchiseIds": [
+      "fr-terminator"
+    ],
+    "characterIds": [
+      "ch-t800"
+    ],
+    "releaseYear": 1991,
+    "region": "World / JAMMA+",
+    "images": [
+      "/images/games/t2-arcade-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "platform": "Arcade (Midway Y-Unit)",
+      "developer": "Midway",
+      "publisher": "Midway",
+      "genre": [
+        "Light Gun Shooter",
+        "Rail Shooter"
+      ],
+      "arcadeBoard": "Midway Y-Unit Hardware",
+      "players": "1-2 Simultaneous"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-neca-t800-tech-noir",
+        "type": "related_to",
+        "label": "NECA T-800 Collectible Figure"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-neca-t800-tech-noir",
+    "slug": "neca-terminator-ultimate-t800-tech-noir-7-inch",
+    "name": "NECA The Terminator Ultimate Tech Noir T-800 7\" Figure",
+    "description": "Deluxe 7-inch T-800 figure with three interchangeable heads, battle-damaged arm, and 1984 weaponry.",
+    "category": "toys-figures",
+    "subcategory": "Action figures",
+    "manufacturerId": "mfr-neca",
+    "franchiseIds": [
+      "fr-terminator"
+    ],
+    "characterIds": [
+      "ch-t800"
+    ],
+    "releaseYear": 2016,
+    "region": "International",
+    "images": [
+      "/images/toys/neca-t800-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "productSeries": "The Terminator Ultimate Collection",
+      "scale": "7-inch (1:10)",
+      "material": "PVC / ABS",
+      "packagingType": "Deluxe Window Box"
+    },
+    "relationships": [
+      {
+        "targetItemId": "item-t2-arcade-midway-pcb",
+        "type": "related_to",
+        "label": "Related Terminator Arcade Game"
+      }
+    ],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  },
+  {
+    "id": "item-neogeo-mvs-mv1fz",
+    "slug": "snk-neo-geo-mvs-mv1fz-1-slot-arcade-board",
+    "name": "SNK Neo Geo MVS MV-1FZ Single-Slot Arcade Motherboard",
+    "description": "Compact JAMMA-standard 1-slot Neo Geo MVS motherboard widely used in Australian arcade cabinets and superguns.",
+    "category": "gaming-hardware",
+    "subcategory": "Arcade boards",
+    "manufacturerId": "mfr-snk",
+    "franchiseIds": [],
+    "characterIds": [],
+    "releaseYear": 1995,
+    "region": "World / JAMMA",
+    "images": [
+      "/images/hardware/neogeo-mv1fz-placeholder.svg"
+    ],
+    "categoryAttributes": {
+      "hardwareType": "Arcade Board",
+      "manufacturer": "SNK",
+      "regionLock": "BIOS Dependent (Unibios Compatible)",
+      "specs": {
+        "CPU": "Motorola 68000 @ 12 MHz + Z80",
+        "Audio": "Yamaha YM2610"
+      }
+    },
+    "relationships": [],
+    "sourceInfo": {
+      "sourceName": "Mock Reference Catalogue",
+      "verificationStatus": "mock"
+    },
+    "isMockData": true,
+    "createdAt": "2026-12-29T00:00:00Z",
+    "updatedAt": "2026-12-29T00:00:00Z"
+  }
+]

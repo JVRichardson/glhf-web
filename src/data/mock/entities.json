@@ -1,0 +1,135 @@
+{
+  "franchises": [
+    {
+      "id": "fr-avp",
+      "slug": "alien-vs-predator",
+      "name": "Alien vs. Predator",
+      "description": "Crossover sci-fi horror franchise uniting Xenomorphs, Yautja Predators, and Colonial Marines across arcade games, comics, films, and collectibles.",
+      "relatedFranchiseIds": ["fr-alien", "fr-predator"],
+      "isMockData": true
+    },
+    {
+      "id": "fr-alien",
+      "slug": "alien",
+      "name": "Alien",
+      "description": "Sci-fi horror universe centered on Ellen Ripley, Weyland-Yutani, and the Xenomorph lifecycle.",
+      "relatedFranchiseIds": ["fr-avp", "fr-predator"],
+      "isMockData": true
+    },
+    {
+      "id": "fr-predator",
+      "slug": "predator",
+      "name": "Predator",
+      "description": "Sci-fi action franchise following the extraterrestrial Yautja trophy hunters.",
+      "relatedFranchiseIds": ["fr-avp", "fr-alien"],
+      "isMockData": true
+    },
+    {
+      "id": "fr-star-wars",
+      "slug": "star-wars",
+      "name": "Star Wars",
+      "description": "Space opera franchise spanning classic films, vintage Kenner figures, Black Series collectibles, and vector/arcade classics.",
+      "relatedFranchiseIds": [],
+      "isMockData": true
+    },
+    {
+      "id": "fr-batman",
+      "slug": "batman",
+      "name": "Batman",
+      "description": "DC Comics vigilante franchise spanning comic books, films, animated series, beat-'em-ups, and collectible figures.",
+      "relatedFranchiseIds": [],
+      "isMockData": true
+    },
+    {
+      "id": "fr-terminator",
+      "slug": "terminator",
+      "name": "Terminator",
+      "description": "Sci-fi action franchise chronicling Skynet, the T-800 endoskeleton, and the resistance across films, arcade rail shooters, and scale figures.",
+      "relatedFranchiseIds": [],
+      "isMockData": true
+    },
+    {
+      "id": "fr-street-fighter",
+      "slug": "street-fighter",
+      "name": "Street Fighter",
+      "description": "Capcom's flagship fighting game franchise spanning CPS-1 and CPS-2 arcade boards, home console ports, and collectible statues/figures.",
+      "relatedFranchiseIds": [],
+      "isMockData": true
+    }
+  ],
+  "characters": [
+    {
+      "id": "ch-xenomorph",
+      "slug": "xenomorph-warrior",
+      "name": "Xenomorph Warrior",
+      "franchiseIds": ["fr-alien", "fr-avp"],
+      "description": "Biomechanoid apex organism featured across Alien and AvP games, films, and figures.",
+      "isMockData": true
+    },
+    {
+      "id": "ch-predator-warrior",
+      "slug": "predator-warrior",
+      "name": "Predator Warrior (Yautja)",
+      "franchiseIds": ["fr-predator", "fr-avp"],
+      "description": "Playable Yautja hunter armed with wrist blades, plasma caster, and combi-stick.",
+      "isMockData": true
+    },
+    {
+      "id": "ch-linn-kurosawa",
+      "slug": "major-linn-kurosawa",
+      "name": "Major Linn Kurosawa",
+      "franchiseIds": ["fr-avp"],
+      "description": "Cybernetically enhanced Colonial Marine lieutenant and iconic playable character from Capcom's 1994 arcade beat-'em-up.",
+      "isMockData": true
+    },
+    {
+      "id": "ch-darth-vader",
+      "slug": "darth-vader",
+      "name": "Darth Vader",
+      "franchiseIds": ["fr-star-wars"],
+      "description": "Sith Lord and central antagonist of the original Star Wars trilogy.",
+      "isMockData": true
+    },
+    {
+      "id": "ch-batman",
+      "slug": "batman-bruce-wayne",
+      "name": "Batman (Bruce Wayne)",
+      "franchiseIds": ["fr-batman"],
+      "description": "Gotham City's Dark Knight across films, comics, action figures, and classic video games.",
+      "isMockData": true
+    },
+    {
+      "id": "ch-t800",
+      "slug": "t-800-terminator",
+      "name": "T-800 (Model 101)",
+      "franchiseIds": ["fr-terminator"],
+      "description": "Cyberdyne Systems Series 800 Terminator infiltration unit.",
+      "isMockData": true
+    },
+    {
+      "id": "ch-ryu",
+      "slug": "ryu",
+      "name": "Ryu",
+      "franchiseIds": ["fr-street-fighter"],
+      "description": "Wandering martial artist and iconic protagonist of Capcom's Street Fighter series.",
+      "isMockData": true
+    }
+  ],
+  "manufacturers": [
+    { "id": "mfr-capcom", "slug": "capcom", "name": "Capcom", "country": "Japan", "isMockData": true },
+    { "id": "mfr-neca", "slug": "neca", "name": "NECA", "country": "United States", "isMockData": true },
+    { "id": "mfr-fox", "slug": "20th-century-fox", "name": "20th Century Fox", "country": "United States", "isMockData": true },
+    { "id": "mfr-kenner", "slug": "kenner", "name": "Kenner", "country": "United States", "isMockData": true },
+    { "id": "mfr-snk", "slug": "snk", "name": "SNK", "country": "Japan", "isMockData": true },
+    { "id": "mfr-sega", "slug": "sega", "name": "Sega", "country": "Japan", "isMockData": true },
+    { "id": "mfr-warner", "slug": "warner-bros", "name": "Warner Bros.", "country": "United States", "isMockData": true },
+    { "id": "mfr-midway", "slug": "midway", "name": "Midway Games", "country": "United States", "isMockData": true }
+  ],
+  "retailers": [
+    { "id": "ret-gamesmen", "slug": "the-gamesmen", "name": "The Gamesmen (Mock)", "country": "AU", "websiteUrl": "https://example.com.au", "isMockData": true },
+    { "id": "ret-retrosales", "slug": "retro-sales-au", "name": "Retro Sales AU (Mock)", "country": "AU", "websiteUrl": "https://example.com.au", "isMockData": true },
+    { "id": "ret-ebay-au", "slug": "ebay-australia", "name": "eBay Australia (Mock)", "country": "AU", "websiteUrl": "https://example.com.au", "isMockData": true },
+    { "id": "ret-sydney-retro", "slug": "sydney-retro", "name": "Sydney Retro (Mock)", "country": "AU", "websiteUrl": "https://example.com.au", "isMockData": true },
+    { "id": "ret-retroexchange", "slug": "retroexchange-au", "name": "RetroExchange AU (Mock)", "country": "AU", "websiteUrl": "https://example.com.au", "isMockData": true }
+  ]
+}
