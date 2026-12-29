@@ -78,8 +78,12 @@ async function main() {
       const imgTag = record.rawPayload.imageUrl
         ? ` | img:${String(record.rawPayload.imageKind ?? 'yes')}`
         : ' | no-img';
+      const priceTag =
+        typeof record.rawPayload.askingPrice === 'number'
+          ? ` | ${String(record.rawPayload.currency ?? 'AUD')} ${record.rawPayload.askingPrice.toFixed(2)}`
+          : '';
       console.log(
-        `  - [${record.sourceName}] ${record.externalId} | ${String(record.rawPayload.name ?? '')}${imgTag}`
+        `  - [${record.sourceName}] ${record.externalId} | ${String(record.rawPayload.name ?? '')}${priceTag}${imgTag}`
       );
     }
     if (summary.unique > summary.preview.length) {

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { requireIngestionKey } from '@/lib/ingestion/auth';
 import { parseCsvLine, parseCsvRecords } from '@/lib/ingestion/channels/csv';
+import { getEbayBaseUrl, mapEbayItemSummaryToRecord } from '@/lib/ingestion/channels/ebayAu';
 import { buildPromotedItemDraft, slugify } from '@/lib/ingestion/promoter';
 import { getChannel, getChannelIds, listChannels } from '@/lib/ingestion/registry';
 import {
@@ -227,5 +228,57 @@ describe('promotion mapper (source_records -> canonical item draft)', () => {
     expect(fallbackOnly?.images.length).toBe(1);
     expect(fallbackOnly?.images[0].url).toContain('/images/games/');
     expect(fallbackOnly?.manufacturerName).toBe('Unknown Manufacturer');
+  });
+});
+
+describe('eBay AU Browse API mapper', () => {
+  it('switches cleanly between sandbox and production base URLs', () => {
+    expect(getEbayBaseUrl('sandbox')).toBe('https://api.sandbox.ebay.com');
+    expect(getEbayBaseUrl('production')).toBe('https://api.ebay.com');
+    expect(getEbayBaseUrl(undefined)).toBe('https://api.ebay.com');
+  });
+
+  it('maps active AU listings with images, affiliate URL precedence, and strict listing kind', () => {
+    const mapped = mapEbayItemSummaryToRecord(
+      {
+        itemId: 'v1|1234567890|0',
+        title: 'NECA AvP Arcade Major Linn Kurosawa 7" Figure Sealed',
+        price: { value: '89.95', currency: 'AUD' },
+        condition: 'New',
+        image: { imageUrl: 'https://i.ebayimg.com/images/g/example/s-l1600.jpg' },
+        shippingOptions: [{ shippingCostType: 'FIXED', shippingCost: { value: '12.50', currency: 'AUD' } }],
+        itemWebUrl: 'https://www.ebay.com.au/itm/1234567890',
+        itemAffiliateWebUrl: 'https://www.ebay.com.au/itm/1234567890?campid=999999',
+        seller: { username: 'au-retro-toys' },
+        itemLocation: { country: 'AU' },
+      },
+      'NECA Linn Kurosawa'
+    );
+
+    expect(mapped).not.toBeNull();
+    expect(mapped?.sourceName).toBe('eBay Australia (Browse API)');
+    expect(mapped?.sourceType).toBe('affiliate_feed');
+    expect(mapped?.externalUrl).toContain('campid=999999');
+    expect(mapped?.rawPayload.recordKind).toBe('listing');
+    expect(mapped?.rawPayload.askingPrice).toBe(89.95);
+    expect(mapped?.rawPayload.shippingPrice).toBe(12.5);
+    expect(mapped?.rawPayload.isAffiliateUrl).toBe(true);
+    expect(mapped?.rawPayload.imageUrl).toContain('ebayimg.com');
+  });
+
+  it('treats calculated shipping as null (never $0) and rejects invalid items', () => {
+    const calculated = mapEbayItemSummaryToRecord(
+      {
+        itemId: 'v1|999|0',
+        title: 'CPS-2 Alien vs Predator B-Board',
+        price: { value: '680.00', currency: 'AUD' },
+        shippingOptions: [{ shippingCostType: 'CALCULATED' }],
+      },
+      'CPS-2'
+    );
+    expect(calculated?.rawPayload.shippingPrice).toBeNull();
+
+    expect(mapEbayItemSummaryToRecord({ title: 'No ID' }, 'x')).toBeNull();
+    expect(mapEbayItemSummaryToRecord({ itemId: '1', title: 'No Price' }, 'x')).toBeNull();
   });
 });
