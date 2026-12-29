@@ -117,10 +117,36 @@ export function buildPromotedItemDraft(input: {
       : 'Unknown Manufacturer';
   const manufacturerSlug = slugify(manufacturerName) || 'unknown-manufacturer';
 
-  const franchiseSlug =
+  const rawFranchiseHint =
     typeof payload.franchiseSlug === 'string' && payload.franchiseSlug.trim().length > 0
       ? payload.franchiseSlug.trim()
-      : null;
+      : typeof payload.franchiseName === 'string' && payload.franchiseName.trim().length > 0
+        ? payload.franchiseName.trim()
+        : typeof payload.query === 'string' && payload.query.trim().length > 0
+          ? payload.query.trim()
+          : null;
+
+  let franchiseSlug: string | null = null;
+  if (rawFranchiseHint) {
+    const normalizedHint = rawFranchiseHint.toLowerCase();
+    if (normalizedHint.includes('alien vs') || normalizedHint.includes('avp')) {
+      franchiseSlug = 'alien-vs-predator';
+    } else if (normalizedHint.includes('street fighter')) {
+      franchiseSlug = 'street-fighter';
+    } else if (normalizedHint.includes('star wars')) {
+      franchiseSlug = 'star-wars';
+    } else if (normalizedHint.includes('terminator')) {
+      franchiseSlug = 'terminator';
+    } else if (normalizedHint.includes('batman')) {
+      franchiseSlug = 'batman';
+    } else if (normalizedHint.includes('predator')) {
+      franchiseSlug = 'predator';
+    } else if (normalizedHint.includes('alien')) {
+      franchiseSlug = 'alien';
+    } else {
+      franchiseSlug = slugify(rawFranchiseHint) || null;
+    }
+  }
 
   const fallbackUrl = CATEGORY_PLACEHOLDER_IMAGES[category];
   const rawImageUrl =

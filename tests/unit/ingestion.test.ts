@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { requireIngestionKey } from '@/lib/ingestion/auth';
 import { parseCsvLine, parseCsvRecords } from '@/lib/ingestion/channels/csv';
 import { getEbayBaseUrl, mapEbayItemSummaryToRecord } from '@/lib/ingestion/channels/ebayAu';
+import { buildIgdbCoverUrl, mapIgdbGameToRecord } from '@/lib/ingestion/channels/igdb';
+import { buildTmdbImageUrl, mapTmdbMovieToRecord } from '@/lib/ingestion/channels/tmdb';
 import { buildPromotedItemDraft, slugify } from '@/lib/ingestion/promoter';
 import { getChannel, getChannelIds, listChannels } from '@/lib/ingestion/registry';
 import {
@@ -280,5 +282,70 @@ describe('eBay AU Browse API mapper', () => {
 
     expect(mapEbayItemSummaryToRecord({ title: 'No ID' }, 'x')).toBeNull();
     expect(mapEbayItemSummaryToRecord({ itemId: '1', title: 'No Price' }, 'x')).toBeNull();
+  });
+});
+
+describe('TMDB and IGDB mappers', () => {
+  it('maps TMDB movie results with w780 poster, w1280 backdrop, and attribution', () => {
+    expect(buildTmdbImageUrl('/abc123.jpg', 'w780')).toBe('https://image.tmdb.org/t/p/w780/abc123.jpg');
+    expect(buildTmdbImageUrl('invalid')).toBeNull();
+
+    const mapped = mapTmdbMovieToRecord(
+      {
+        id: 395,
+        title: 'AVP: Alien vs. Predator',
+        overview: 'Expedition beneath Antarctica discovers an ancient pyramid.',
+        release_date: '2004-08-12',
+        poster_path: '/avp-poster.jpg',
+        backdrop_path: '/avp-backdrop.jpg',
+      },
+      'Alien vs. Predator'
+    );
+
+    expect(mapped).not.toBeNull();
+    expect(mapped?.externalId).toBe('movie:395');
+    expect(mapped?.rawPayload.suggestedCategory).toBe('movies-tv');
+    expect(mapped?.rawPayload.releaseYear).toBe(2004);
+    expect(mapped?.rawPayload.imageUrl).toBe('https://image.tmdb.org/t/p/w780/avp-poster.jpg');
+    expect(mapped?.rawPayload.imageKind).toBe('poster');
+    expect(String(mapped?.rawPayload.attribution)).toContain('TMDB');
+    expect(mapTmdbMovieToRecord({ id: 1 }, 'x')).toBeNull();
+  });
+
+  it('maps IGDB game results with retina cover art, developer preference, and arcade detection', () => {
+    expect(buildIgdbCoverUrl('co1234')).toBe(
+      'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1234.jpg'
+    );
+    expect(buildIgdbCoverUrl('')).toBeNull();
+
+    const mapped = mapIgdbGameToRecord(
+      {
+        id: 6998,
+        name: 'Alien vs. Predator',
+        summary: '3-player arcade beat-em-up.',
+        first_release_date: 769392000, // 1994-05-20 UTC
+        cover: { image_id: 'coavp1' },
+        platforms: [{ name: 'Arcade' }],
+        genres: [{ name: "Beat 'em up" }],
+        involved_companies: [
+          { developer: false, publisher: true, company: { name: 'Capcom USA' } },
+          { developer: true, publisher: false, company: { name: 'Capcom' } },
+        ],
+        franchises: [{ name: 'Alien vs. Predator' }],
+      },
+      'Alien vs. Predator'
+    );
+
+    expect(mapped).not.toBeNull();
+    expect(mapped?.externalId).toBe('game:6998');
+    expect(mapped?.rawPayload.releaseYear).toBe(1994);
+    expect(mapped?.rawPayload.subcategory).toBe('Arcade');
+    expect(mapped?.rawPayload.manufacturerName).toBe('Capcom');
+    expect(mapped?.rawPayload.publisher).toBe('Capcom USA');
+    expect(mapped?.rawPayload.imageUrl).toBe(
+      'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/coavp1.jpg'
+    );
+    expect(mapped?.rawPayload.imageKind).toBe('cover');
+    expect(mapIgdbGameToRecord({ id: 1 }, 'x')).toBeNull();
   });
 });

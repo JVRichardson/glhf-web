@@ -5,6 +5,7 @@ import Box from '@mui/material/Box';
 import CollectorThemeProvider from '@/theme/CollectorThemeProvider';
 import CollectionProvider from '@/context/CollectionProvider';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import CommandPalette from '@/components/navigation/CommandPalette';
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <Box component="main" sx={{ py: 4 }}>
                 {children}
               </Box>
+              <Footer />
             </CollectionProvider>
           </CollectorThemeProvider>
         </AppRouterCacheProvider>
