@@ -4,11 +4,19 @@ import { useEffect, useState } from 'react';
 import { Box, Chip, Typography, Stack, useTheme } from '@mui/material';
 import AutoAwesomeMosaicIcon from '@mui/icons-material/AutoAwesomeMosaic';
 
+type ResponsiveDimension =
+  | number
+  | string
+  | Partial<Record<'xs' | 'sm' | 'md' | 'lg' | 'xl', number | string>>;
+
 interface CollectibleImageProps {
   src?: string;
   fallbackSrc?: string;
   alt: string;
-  height?: number | string;
+  height?: ResponsiveDimension;
+  aspectRatio?: ResponsiveDimension;
+  fit?: 'contain' | 'cover';
+  priority?: boolean;
   showMockBadge?: boolean;
 }
 
@@ -16,7 +24,10 @@ export default function CollectibleImage({
   src,
   fallbackSrc,
   alt,
-  height = 175,
+  height,
+  aspectRatio = { xs: '4 / 3', sm: '16 / 10', md: '4 / 3' },
+  fit = 'contain',
+  priority = false,
   showMockBadge = true,
 }: CollectibleImageProps) {
   const theme = useTheme();
@@ -31,13 +42,22 @@ export default function CollectibleImage({
     activeSrc.length > 0 &&
     !activeSrc.endsWith('.svg') &&
     !activeSrc.startsWith('data:image/svg');
+  const isExternalUrl = /^https?:\/\//i.test(activeSrc);
+
+  const badgeLabel = !isRasterImage
+    ? 'FALLBACK ART'
+    : isExternalUrl
+      ? 'VERIFIED ART'
+      : 'LOCAL MEDIA';
 
   return (
     <Box
       sx={{
         position: 'relative',
         width: '100%',
-        height,
+        ...(height !== undefined
+          ? { height }
+          : { aspectRatio, minHeight: { xs: 160, sm: 180 } }),
         overflow: 'hidden',
         bgcolor: 'background.default',
         borderBottom: '1px solid',
@@ -48,24 +68,53 @@ export default function CollectibleImage({
       }}
     >
       {isRasterImage ? (
-        <Box
-          component="img"
-          src={activeSrc}
-          alt={alt}
-          onError={() => setImgError(true)}
-          sx={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            display: 'block',
-          }}
-        />
+        <>
+          {fit === 'contain' && (
+            <Box
+              component="img"
+              src={activeSrc}
+              alt=""
+              aria-hidden="true"
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              sx={{
+                position: 'absolute',
+                inset: '-10%',
+                width: '120%',
+                height: '120%',
+                objectFit: 'cover',
+                filter: 'blur(22px) brightness(0.45) saturate(1.25)',
+                transform: 'scale(1.08)',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+          <Box
+            component="img"
+            src={activeSrc}
+            alt={alt}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            onError={() => setImgError(true)}
+            sx={{
+              position: 'relative',
+              zIndex: 1,
+              width: '100%',
+              height: '100%',
+              objectFit: fit,
+              objectPosition: 'center',
+              p: fit === 'contain' ? { xs: 1, sm: 1.5 } : 0,
+              display: 'block',
+              transition: 'transform 0.25s ease',
+            }}
+          />
+        </>
       ) : (
         <Box
           sx={{
             width: '100%',
             height: '100%',
-            p: 2.5,
+            p: { xs: 2, sm: 2.5 },
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
@@ -93,7 +142,7 @@ export default function CollectibleImage({
               fontWeight: 800,
               color: 'text.primary',
               lineHeight: 1.25,
-              maxWidth: '90%',
+              maxWidth: '92%',
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
@@ -107,18 +156,24 @@ export default function CollectibleImage({
 
       {showMockBadge && (
         <Chip
-          label={isRasterImage ? 'LOCAL MEDIA' : 'FALLBACK ART'}
+          label={badgeLabel}
           size="small"
           sx={{
             position: 'absolute',
-            bottom: 8,
-            right: 8,
+            zIndex: 2,
+            bottom: { xs: 6, sm: 8 },
+            right: { xs: 6, sm: 8 },
             height: 20,
             fontSize: '0.62rem',
             fontFamily: 'monospace',
-            bgcolor: 'rgba(11, 15, 25, 0.78)',
-            color: 'text.secondary',
-            border: '1px solid rgba(148, 163, 184, 0.25)',
+            bgcolor: 'rgba(11, 15, 25, 0.82)',
+            backdropFilter: 'blur(6px)',
+            color: isExternalUrl && isRasterImage ? 'primary.main' : 'text.secondary',
+            border: '1px solid',
+            borderColor:
+              isExternalUrl && isRasterImage
+                ? 'rgba(56, 189, 248, 0.35)'
+                : 'rgba(148, 163, 184, 0.25)',
           }}
         />
       )}

@@ -49,70 +49,147 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
   return (
     <>
       <Paper variant="outlined" sx={{ overflow: 'hidden', mb: 4 }}>
-        <CollectibleImage src={item.images[0]} fallbackSrc={item.images[1]} alt={item.name} height={260} />
-        <Box sx={{ p: 4 }}>
-          <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.5 }}>
-            <Chip label={CATEGORY_LABELS[item.category]} color="primary" size="small" />
-            <Chip label={item.subcategory} variant="outlined" size="small" />
-            {manufacturer && (
-              <Link href={`/manufacturers/${manufacturer.slug}`} style={{ textDecoration: 'none' }}>
-                <Chip label={`Maker: ${manufacturer.name}`} clickable size="small" />
-              </Link>
-            )}
-            <Chip label="Mock Record" color="warning" size="small" variant="outlined" />
-          </Stack>
-
-          <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
-            {item.name}
-          </Typography>
-
-          <Box sx={{ mb: 2.5 }}>
-            <CollectionActionButtons
-              itemId={item.id}
-              itemName={item.name}
-              defaultEstimatedPrice={marketEstimate?.estimatedMedian ?? 0}
+        <Grid container>
+          <Grid
+            size={{ xs: 12, sm: 5, md: 4 }}
+            sx={{
+              borderRight: { sm: '1px solid' },
+              borderColor: { sm: 'divider' },
+              bgcolor: 'background.default',
+            }}
+          >
+            <CollectibleImage
+              src={item.images[0]}
+              fallbackSrc={item.images[1]}
+              alt={item.name}
+              aspectRatio={{ xs: '4 / 3', sm: '3 / 4' }}
+              height={{ sm: '100%' }}
+              fit="contain"
+              priority
             />
-          </Box>
-
-          <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-            {item.description}
-          </Typography>
-
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700 }}>
-                Category Specifications
-              </Typography>
-              <Stack spacing={0.75}>
-                <Typography variant="body2"><strong>Release Year:</strong> {item.releaseYear}</Typography>
-                <Typography variant="body2"><strong>Region:</strong> {item.region}</Typography>
-                {Object.entries(item.categoryAttributes).map(([key, value]) => (
-                  <Typography key={key} variant="body2">
-                    <strong>{key}:</strong> {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-                  </Typography>
-                ))}
-              </Stack>
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700 }}>
-                Franchises &amp; Characters
-              </Typography>
-              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
-                {franchises.map((f) => (
-                  <Link key={f.id} href={`/franchises/${f.slug}`} style={{ textDecoration: 'none' }}>
-                    <Chip label={`Franchise: ${f.name}`} clickable size="small" color="secondary" />
-                  </Link>
-                ))}
-                {characters.map((c) => (
-                  <Link key={c.id} href={`/characters/${c.slug}`} style={{ textDecoration: 'none' }}>
-                    <Chip label={`Character: ${c.name}`} clickable size="small" variant="outlined" />
-                  </Link>
-                ))}
-              </Stack>
-            </Grid>
           </Grid>
-        </Box>
+          <Grid size={{ xs: 12, sm: 7, md: 8 }}>
+            <Box sx={{ p: { xs: 2.5, sm: 3, md: 4 } }}>
+              <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.5 }}>
+                <Chip label={CATEGORY_LABELS[item.category]} color="primary" size="small" />
+                <Chip label={item.subcategory} variant="outlined" size="small" />
+                {manufacturer && (
+                  <Link href={`/manufacturers/${manufacturer.slug}`} style={{ textDecoration: 'none' }}>
+                    <Chip label={`Maker: ${manufacturer.name}`} clickable size="small" />
+                  </Link>
+                )}
+                <Chip
+                  label={item.isMockData ? 'Mock Record' : item.sourceInfo.sourceName}
+                  color={item.isMockData ? 'warning' : 'success'}
+                  size="small"
+                  variant="outlined"
+                />
+              </Stack>
+
+              <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700, fontSize: { xs: '1.5rem', md: '2.1rem' } }}>
+                {item.name}
+              </Typography>
+
+              <Box sx={{ mb: 2.5 }}>
+                <CollectionActionButtons
+                  itemId={item.id}
+                  itemName={item.name}
+                  defaultEstimatedPrice={marketEstimate?.estimatedMedian ?? 0}
+                />
+              </Box>
+
+              <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+                {item.description}
+              </Typography>
+
+              <Grid container spacing={3}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700 }}>
+                    Category Specifications
+                  </Typography>
+                  <Stack spacing={0.75}>
+                    <Typography variant="body2"><strong>Release Year:</strong> {item.releaseYear}</Typography>
+                    <Typography variant="body2"><strong>Region:</strong> {item.region}</Typography>
+                    {Object.entries(item.categoryAttributes).map(([key, value]) => (
+                      <Typography key={key} variant="body2">
+                        <strong>{key}:</strong> {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                      </Typography>
+                    ))}
+                  </Stack>
+                </Grid>
+
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700 }}>
+                    Franchises &amp; Characters
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
+                    {franchises.map((f) => (
+                      <Link key={f.id} href={`/franchises/${f.slug}`} style={{ textDecoration: 'none' }}>
+                        <Chip label={`Franchise: ${f.name}`} clickable size="small" color="secondary" />
+                      </Link>
+                    ))}
+                    {characters.map((c) => (
+                      <Link key={c.id} href={`/characters/${c.slug}`} style={{ textDecoration: 'none' }}>
+                        <Chip label={`Character: ${c.name}`} clickable size="small" variant="outlined" />
+                      </Link>
+                    ))}
+                  </Stack>
+
+                  <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 700, mt: 2 }}>
+                    Identifiers &amp; Editions (Barcode / UPC / EAN / SKU / ACN)
+                  </Typography>
+                  {item.variants && item.variants.length > 0 ? (
+                    <Stack spacing={1}>
+                      {item.variants.map((variant) => (
+                        <Box
+                          key={variant.id}
+                          sx={{
+                            p: 1.25,
+                            borderRadius: 1.5,
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            bgcolor: 'rgba(148, 163, 184, 0.04)',
+                          }}
+                        >
+                          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
+                            {variant.variantName} · {variant.region}
+                          </Typography>
+                          <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+                            {variant.skuOrBarcode && (
+                              <Chip
+                                label={`SKU / Barcode: ${variant.skuOrBarcode}`}
+                                size="small"
+                                variant="outlined"
+                                sx={{ fontFamily: 'monospace', fontSize: '0.72rem' }}
+                              />
+                            )}
+                            {variant.identifiers?.map((ident) => (
+                              <Chip
+                                key={`${ident.type}-${ident.value}`}
+                                label={`${ident.type}: ${ident.value}`}
+                                size="small"
+                                color="primary"
+                                variant="outlined"
+                                sx={{ fontFamily: 'monospace', fontSize: '0.72rem' }}
+                              />
+                            ))}
+                            {variant.packagingType && (
+                              <Chip label={variant.packagingType} size="small" variant="outlined" />
+                            )}
+                          </Stack>
+                        </Box>
+                      ))}
+                    </Stack>
+                  ) : (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                      No barcode, UPC/EAN, ACN, or edition SKU recorded yet for this item.
+                    </Typography>
+                  )}
+                </Grid>
+              </Grid>
+            </Box>
+          </Grid>
+        </Grid>
       </Paper>
 
       <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600 }}>

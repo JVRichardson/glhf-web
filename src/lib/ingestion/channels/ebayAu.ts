@@ -26,6 +26,8 @@ export interface EbayItemSummary {
   seller?: { username?: string; feedbackPercentage?: string };
   itemLocation?: { country?: string; postalCode?: string };
   categories?: Array<{ categoryId?: string; categoryName?: string }>;
+  epid?: string;
+  gtin?: string;
 }
 
 interface EbaySearchResponse {
@@ -109,6 +111,8 @@ export function mapEbayItemSummaryToRecord(
       sellerUsername: summary.seller?.username ?? null,
       itemLocationCountry: summary.itemLocation?.country ?? null,
       categories: summary.categories?.map((c) => c.categoryName).filter(Boolean) ?? [],
+      gtin: summary.gtin ?? null,
+      epid: summary.epid ?? null,
       fetchedAt: new Date().toISOString(),
     },
   };

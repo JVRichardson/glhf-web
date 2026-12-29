@@ -1,4 +1,4 @@
-import type { CategoryAttributes, CategorySlug } from '@/types/collectibles';
+import type { CategoryAttributes, CategorySlug, ItemIdentifier } from '@/types/collectibles';
 
 export const CATEGORY_PLACEHOLDER_IMAGES: Readonly<Record<CategorySlug, string>> = {
   'video-games': '/images/games/avp-arcade-placeholder.svg',
@@ -29,7 +29,43 @@ export interface PromotedItemDraft {
   releaseYear: number;
   region: string;
   images: Array<{ url: string; altText: string; isPrimary: boolean; sortOrder: number }>;
+  skuOrBarcode: string | null;
+  identifiers: ItemIdentifier[];
   categoryAttributes: CategoryAttributes;
+}
+
+const IDENTIFIER_FIELD_MAP: ReadonlyArray<[string, ItemIdentifier['type']]> = [
+  ['ean', 'EAN'],
+  ['upc', 'UPC'],
+  ['gtin', 'GTIN'],
+  ['jan', 'JAN'],
+  ['isbn', 'ISBN'],
+  ['asin', 'ASIN'],
+  ['sku', 'SKU'],
+  ['acn', 'ACN'],
+  ['catalogNo', 'CATALOG_NO'],
+  ['catalog_no', 'CATALOG_NO'],
+];
+
+function extractIdentifiers(payload: Record<string, unknown>): {
+  skuOrBarcode: string | null;
+  identifiers: ItemIdentifier[];
+} {
+  const identifiers: ItemIdentifier[] = [];
+  for (const [key, type] of IDENTIFIER_FIELD_MAP) {
+    const val = payload[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      identifiers.push({ type, value: val.trim() });
+    }
+  }
+  const direct =
+    typeof payload.skuOrBarcode === 'string' && payload.skuOrBarcode.trim().length > 0
+      ? payload.skuOrBarcode.trim()
+      : typeof payload.barcode === 'string' && payload.barcode.trim().length > 0
+        ? payload.barcode.trim()
+        : identifiers[0]?.value ?? null;
+
+  return { skuOrBarcode: direct, identifiers };
 }
 
 export function slugify(input: string): string {
@@ -161,6 +197,8 @@ export function buildPromotedItemDraft(input: {
       ]
     : [{ url: fallbackUrl, altText: rawName, isPrimary: true, sortOrder: 0 }];
 
+  const { skuOrBarcode, identifiers } = extractIdentifiers(payload);
+
   return {
     itemId,
     slug,
@@ -181,6 +219,8 @@ export function buildPromotedItemDraft(input: {
         ? payload.region.trim()
         : 'International',
     images,
+    skuOrBarcode,
+    identifiers,
     categoryAttributes: buildCategoryAttributes(category, manufacturerName, payload),
   };
 }

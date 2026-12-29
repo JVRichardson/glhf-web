@@ -7,6 +7,7 @@ import {
   itemFranchises,
   itemImages,
   items,
+  itemVariants,
   manufacturers,
   marketEstimates,
   marketEstimateTiers,
@@ -244,6 +245,32 @@ export async function promoteSourceRecord(sourceRecordId: string) {
       isPrimary: img.isPrimary,
       sourceRecordId: record.id,
     });
+  }
+
+  // Upsert default variant with barcode / UPC / EAN / ACN / SKU when provided
+  if (draft.skuOrBarcode || draft.identifiers.length > 0) {
+    const variantId = `${draft.itemId}-default`;
+    await db
+      .insert(itemVariants)
+      .values({
+        id: variantId,
+        itemId: draft.itemId,
+        slug: `${draft.slug}-default`,
+        variantName: `${draft.name} (Standard)`,
+        region: draft.region,
+        skuOrBarcode: draft.skuOrBarcode,
+        releaseYear: draft.releaseYear,
+        variantAttributes: { identifiers: draft.identifiers },
+        isDefault: true,
+      })
+      .onConflictDoUpdate({
+        target: itemVariants.id,
+        set: {
+          skuOrBarcode: draft.skuOrBarcode,
+          variantAttributes: { identifiers: draft.identifiers },
+          updatedAt: new Date(),
+        },
+      });
   }
 
   // Mark source record approved

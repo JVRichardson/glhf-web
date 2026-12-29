@@ -66,6 +66,36 @@ export type CategoryAttributes =
   | HardwareAttributes
   | Record<string, unknown>;
 
+export type ItemIdentifierType =
+  | 'EAN'
+  | 'UPC'
+  | 'GTIN'
+  | 'JAN'
+  | 'ISBN'
+  | 'ASIN'
+  | 'SKU'
+  | 'ACN'
+  | 'CATALOG_NO';
+
+export interface ItemIdentifier {
+  type: ItemIdentifierType;
+  value: string;
+  region?: string;
+}
+
+export interface ItemVariantSummary {
+  id: string;
+  slug: string;
+  variantName: string;
+  region: string;
+  edition?: string;
+  packagingType?: string;
+  skuOrBarcode?: string;
+  identifiers?: ItemIdentifier[];
+  releaseYear?: number;
+  isDefault: boolean;
+}
+
 export interface CollectibleItem {
   id: string;
   slug: string;
@@ -79,6 +109,7 @@ export interface CollectibleItem {
   releaseYear: number;
   region: string;
   images: string[];
+  variants?: ItemVariantSummary[];
   categoryAttributes: CategoryAttributes;
   relationships: ItemRelationship[];
   sourceInfo: {

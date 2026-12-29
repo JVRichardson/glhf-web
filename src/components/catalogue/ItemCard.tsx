@@ -113,7 +113,13 @@ export default function ItemCard({ item, relationBadge }: ItemCardProps) {
           />
         </Box>
 
-        <CollectibleImage src={item.images[0]} fallbackSrc={item.images[1]} alt={item.name} height={165} />
+        <CollectibleImage
+          src={item.images[0]}
+          fallbackSrc={item.images[1]}
+          alt={item.name}
+          aspectRatio={{ xs: '4 / 3', sm: '16 / 10', md: '4 / 3' }}
+          fit="contain"
+        />
 
         <CardContent sx={{ flexGrow: 1, pt: 2 }}>
           <Stack direction="row" spacing={0.75} sx={{ mb: 1.25, flexWrap: 'wrap', gap: 0.5 }}>

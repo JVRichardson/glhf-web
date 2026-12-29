@@ -198,12 +198,19 @@ describe('promotion mapper (source_records -> canonical item draft)', () => {
         releaseYear: 1991,
         manufacturerName: 'Capcom',
         imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/SF2.jpg?width=800',
+        upc: '013388130115',
+        acn: 'CAP-SF2-AU',
       },
     });
 
     expect(draft).not.toBeNull();
     expect(draft?.slug).toBe('street-fighter-ii-1991-q1133204');
     expect(draft?.manufacturerSlug).toBe('capcom');
+    expect(draft?.skuOrBarcode).toBe('013388130115');
+    expect(draft?.identifiers).toEqual([
+      { type: 'UPC', value: '013388130115' },
+      { type: 'ACN', value: 'CAP-SF2-AU' },
+    ]);
     expect(draft?.images.length).toBe(2);
     expect(draft?.images[0].isPrimary).toBe(true);
     expect(draft?.images[0].url).toContain('commons.wikimedia.org');

@@ -123,13 +123,21 @@ export const mockCollectiblesRepository: CollectiblesRepository = {
       const manufacturerName =
         manufacturers.find((m) => m.id === item.manufacturerId)?.name.toLowerCase() ?? '';
 
+      const matchesVariant = (item.variants ?? []).some(
+        (v) =>
+          v.variantName.toLowerCase().includes(q) ||
+          (v.skuOrBarcode?.toLowerCase().includes(q) ?? false) ||
+          (v.identifiers?.some((id) => id.value.toLowerCase().includes(q)) ?? false)
+      );
+
       return (
         item.name.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
         item.subcategory.toLowerCase().includes(q) ||
         manufacturerName.includes(q) ||
         itemFranchises.some((name) => name.includes(q)) ||
-        itemCharacters.some((name) => name.includes(q))
+        itemCharacters.some((name) => name.includes(q)) ||
+        matchesVariant
       );
     });
 

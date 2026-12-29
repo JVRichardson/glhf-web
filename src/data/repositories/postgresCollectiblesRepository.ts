@@ -11,6 +11,7 @@ import {
   itemImages,
   itemRelationships,
   items,
+  itemVariants,
   manufacturers,
   marketEstimates,
   marketEstimateTiers,
@@ -23,7 +24,9 @@ import type {
   CollectibleItem,
   CompletedSaleRecord,
   Franchise,
+  ItemIdentifier,
   ItemRelationship,
+  ItemVariantSummary,
   Manufacturer,
   MarketValueEstimate,
   ProductListing,
@@ -64,7 +67,7 @@ async function hydrateItems(
     new Set(itemRows.map((r) => r.sourceRecordId).filter((id): id is string => id !== null))
   );
 
-  const [imgRows, frRows, chRows, relRows, srcRows] = await Promise.all([
+  const [imgRows, frRows, chRows, relRows, variantRows, srcRows] = await Promise.all([
     db
       .select()
       .from(itemImages)
@@ -73,6 +76,7 @@ async function hydrateItems(
     db.select().from(itemFranchises).where(inArray(itemFranchises.itemId, ids)),
     db.select().from(itemCharacters).where(inArray(itemCharacters.itemId, ids)),
     db.select().from(itemRelationships).where(inArray(itemRelationships.sourceItemId, ids)),
+    db.select().from(itemVariants).where(inArray(itemVariants.itemId, ids)),
     sourceIds.length > 0
       ? db.select().from(sourceRecords).where(inArray(sourceRecords.id, sourceIds))
       : Promise.resolve([]),
@@ -82,6 +86,7 @@ async function hydrateItems(
   const franchisesByItem = groupByKey(frRows, (r) => r.itemId);
   const charactersByItem = groupByKey(chRows, (r) => r.itemId);
   const relsByItem = groupByKey(relRows, (r) => r.sourceItemId);
+  const variantsByItem = groupByKey(variantRows, (r) => r.itemId);
   const sourceById = new Map(srcRows.map((s) => [s.id, s]));
 
   return itemRows.map((row) => {
@@ -91,6 +96,32 @@ async function hydrateItems(
       type: rel.type,
       label: rel.label ?? undefined,
     }));
+
+    const variants: ItemVariantSummary[] = (variantsByItem.get(row.id) ?? []).map((v) => {
+      const rawIds = v.variantAttributes?.identifiers;
+      const identifiers = Array.isArray(rawIds)
+        ? (rawIds as ItemIdentifier[]).filter(
+            (entry) =>
+              entry &&
+              typeof entry.type === 'string' &&
+              typeof entry.value === 'string' &&
+              entry.value.length > 0
+          )
+        : undefined;
+
+      return {
+        id: v.id,
+        slug: v.slug,
+        variantName: v.variantName,
+        region: v.region,
+        edition: v.edition ?? undefined,
+        packagingType: v.packagingType ?? undefined,
+        skuOrBarcode: v.skuOrBarcode ?? undefined,
+        identifiers: identifiers && identifiers.length > 0 ? identifiers : undefined,
+        releaseYear: v.releaseYear ?? undefined,
+        isDefault: v.isDefault,
+      };
+    });
 
     return {
       id: row.id,
@@ -105,6 +136,7 @@ async function hydrateItems(
       releaseYear: row.releaseYear,
       region: row.region,
       images: (imagesByItem.get(row.id) ?? []).map((img) => img.url),
+      variants: variants.length > 0 ? variants : undefined,
       categoryAttributes: row.categoryAttributes,
       relationships,
       sourceInfo: {
@@ -437,6 +469,11 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
             SELECT 1 FROM ${itemCharacters} icj
             JOIN ${characters} c ON c.id = icj.character_id
             WHERE icj.item_id = ${items.id} AND c.name ILIKE ${pattern}
+          )`,
+          sql`EXISTS (
+            SELECT 1 FROM ${itemVariants} iv
+            WHERE iv.item_id = ${items.id}
+              AND (iv.sku_or_barcode ILIKE ${pattern} OR iv.variant_name ILIKE ${pattern})
           )`
         )!
       );
