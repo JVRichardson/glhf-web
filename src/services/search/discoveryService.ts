@@ -31,76 +31,44 @@ export interface ItemDetailBundle {
 
 export const discoveryService = {
   async searchItems(filters: SearchFilters = {}): Promise<CollectibleItem[]> {
-    const [items, franchises, characters, manufacturers] = await Promise.all([
-      collectiblesRepository.getAllItems(),
-      collectiblesRepository.getAllFranchises(),
-      collectiblesRepository.getAllCharacters(),
-      collectiblesRepository.getAllManufacturers(),
-    ]);
+    const result = await collectiblesRepository.searchItems(filters);
+    return result.items;
+  },
 
-    const q = (filters.query ?? '').trim().toLowerCase();
-
-    return items.filter((item) => {
-      if (filters.category && filters.category !== 'all' && item.category !== filters.category) {
-        return false;
-      }
-      if (filters.franchiseId && !item.franchiseIds.includes(filters.franchiseId)) {
-        return false;
-      }
-      if (filters.manufacturerId && item.manufacturerId !== filters.manufacturerId) {
-        return false;
-      }
-      if (!q) return true;
-
-      const itemFranchises = franchises
-        .filter((f) => item.franchiseIds.includes(f.id))
-        .map((f) => f.name.toLowerCase());
-      const itemCharacters = characters
-        .filter((c) => item.characterIds.includes(c.id))
-        .map((c) => c.name.toLowerCase());
-      const manufacturerName =
-        manufacturers.find((m) => m.id === item.manufacturerId)?.name.toLowerCase() ?? '';
-
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.subcategory.toLowerCase().includes(q) ||
-        manufacturerName.includes(q) ||
-        itemFranchises.some((name) => name.includes(q)) ||
-        itemCharacters.some((name) => name.includes(q))
-      );
-    });
+  async searchItemsPaginated(
+    filters: SearchFilters & { yearFrom?: number; yearTo?: number; limit?: number; offset?: number } = {}
+  ) {
+    return collectiblesRepository.searchItems(filters);
   },
 
   async getItemDetailBySlug(slug: string): Promise<ItemDetailBundle | null> {
-    const [items, franchises, characters, manufacturers, retailers, listings, sales, estimates] =
+    const item = await collectiblesRepository.getItemBySlug(slug);
+    if (!item) return null;
+
+    const relatedIds = item.relationships.map((rel) => rel.targetItemId);
+    const [franchises, characters, manufacturers, retailers, relatedTargets, listings, sales, estimate] =
       await Promise.all([
-        collectiblesRepository.getAllItems(),
         collectiblesRepository.getAllFranchises(),
         collectiblesRepository.getAllCharacters(),
         collectiblesRepository.getAllManufacturers(),
         collectiblesRepository.getAllRetailers(),
-        collectiblesRepository.getAllListings(),
-        collectiblesRepository.getAllCompletedSales(),
-        collectiblesRepository.getAllMarketEstimates(),
+        collectiblesRepository.getItemsByIds(relatedIds),
+        collectiblesRepository.getListingsByItemId(item.id),
+        collectiblesRepository.getCompletedSalesByItemId(item.id),
+        collectiblesRepository.getMarketEstimateByItemId(item.id),
       ]);
-
-    const item = items.find((i) => i.slug === slug);
-    if (!item) return null;
 
     const relatedItems = item.relationships
       .map((rel) => {
-        const target = items.find((i) => i.id === rel.targetItemId);
+        const target = relatedTargets.find((i) => i.id === rel.targetItemId);
         return target ? { item: target, relationLabel: rel.label ?? rel.type } : null;
       })
       .filter((entry): entry is { item: CollectibleItem; relationLabel: string } => entry !== null);
 
-    const itemListings = listings
-      .filter((l) => l.itemId === item.id)
-      .map((listing) => ({
-        listing,
-        retailer: retailers.find((r) => r.id === listing.retailerId),
-      }));
+    const itemListings = listings.map((listing) => ({
+      listing,
+      retailer: retailers.find((r) => r.id === listing.retailerId),
+    }));
 
     return {
       item,
@@ -109,8 +77,8 @@ export const discoveryService = {
       manufacturer: manufacturers.find((m) => m.id === item.manufacturerId),
       relatedItems,
       listings: itemListings,
-      completedSales: sales.filter((s) => s.itemId === item.id),
-      marketEstimate: estimates.find((e) => e.itemId === item.id),
+      completedSales: sales,
+      marketEstimate: estimate ?? undefined,
     };
   },
 

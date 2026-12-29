@@ -85,7 +85,7 @@ export interface CollectibleItem {
     sourceName: string;
     verificationStatus: 'mock' | 'verified' | 'community';
   };
-  isMockData: true;
+  isMockData: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -96,7 +96,7 @@ export interface Franchise {
   name: string;
   description: string;
   relatedFranchiseIds: string[];
-  isMockData: true;
+  isMockData: boolean;
 }
 
 export interface Character {
@@ -105,7 +105,7 @@ export interface Character {
   name: string;
   franchiseIds: string[];
   description: string;
-  isMockData: true;
+  isMockData: boolean;
 }
 
 export interface Manufacturer {
@@ -113,7 +113,7 @@ export interface Manufacturer {
   slug: string;
   name: string;
   country: string;
-  isMockData: true;
+  isMockData: boolean;
 }
 
 export interface Retailer {
@@ -122,7 +122,7 @@ export interface Retailer {
   name: string;
   country: 'AU' | 'US' | 'JP' | 'UK';
   websiteUrl: string;
-  isMockData: true;
+  isMockData: boolean;
 }
 
 export interface ProductListing {
@@ -140,7 +140,7 @@ export interface ProductListing {
   inStock: boolean;
   listingUrl: string;
   lastCheckedAt: string;
-  isMockData: true;
+  isMockData: boolean;
 }
 
 export interface CompletedSaleRecord {
@@ -152,7 +152,7 @@ export interface CompletedSaleRecord {
   completeness: string;
   soldDate: string;
   sourceName: string;
-  isMockData: true;
+  isMockData: boolean;
 }
 
 export interface ConditionTierEstimate {
@@ -173,5 +173,5 @@ export interface MarketValueEstimate {
   comparableSalesCount: number;
   conditionTiers?: ConditionTierEstimate[];
   updatedAt: string;
-  isMockData: true;
+  isMockData: boolean;
 }

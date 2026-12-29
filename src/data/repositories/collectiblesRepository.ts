@@ -1,47 +1,41 @@
-import itemsData from '@/data/mock/items.json';
-import entitiesData from '@/data/mock/entities.json';
-import marketplaceData from '@/data/mock/marketplace.json';
-import type {
-  CollectibleItem,
-  Franchise,
-  Character,
-  Manufacturer,
-  Retailer,
-  ProductListing,
-  CompletedSaleRecord,
-  MarketValueEstimate,
-} from '@/types/collectibles';
+import { mockCollectiblesRepository } from './mockCollectiblesRepository';
+import { postgresCollectiblesRepository } from './postgresCollectiblesRepository';
+import type { CollectiblesRepository, DataSource } from './types';
 
-export const collectiblesRepository = {
-  async getAllItems(): Promise<CollectibleItem[]> {
-    return itemsData as CollectibleItem[];
-  },
+export function getActiveDataSource(): DataSource {
+  return process.env.DATA_SOURCE === 'postgres' ? 'postgres' : 'mock';
+}
 
-  async getAllFranchises(): Promise<Franchise[]> {
-    return entitiesData.franchises as Franchise[];
-  },
+function resolveRepository(): CollectiblesRepository {
+  return getActiveDataSource() === 'postgres'
+    ? postgresCollectiblesRepository
+    : mockCollectiblesRepository;
+}
 
-  async getAllCharacters(): Promise<Character[]> {
-    return entitiesData.characters as Character[];
-  },
-
-  async getAllManufacturers(): Promise<Manufacturer[]> {
-    return entitiesData.manufacturers as Manufacturer[];
-  },
-
-  async getAllRetailers(): Promise<Retailer[]> {
-    return entitiesData.retailers as Retailer[];
-  },
-
-  async getAllListings(): Promise<ProductListing[]> {
-    return marketplaceData.listings as ProductListing[];
-  },
-
-  async getAllCompletedSales(): Promise<CompletedSaleRecord[]> {
-    return marketplaceData.completedSales as CompletedSaleRecord[];
-  },
-
-  async getAllMarketEstimates(): Promise<MarketValueEstimate[]> {
-    return marketplaceData.marketEstimates as MarketValueEstimate[];
-  },
+/**
+ * Runtime-switched repository facade.
+ * - Defaults to `mockCollectiblesRepository` (`DATA_SOURCE=mock` or unset).
+ * - Switches cleanly to `postgresCollectiblesRepository` when `DATA_SOURCE=postgres`.
+ * UI components and services import this facade and never depend on mock JSON or Drizzle directly.
+ */
+export const collectiblesRepository: CollectiblesRepository = {
+  getAllItems: () => resolveRepository().getAllItems(),
+  getAllFranchises: () => resolveRepository().getAllFranchises(),
+  getAllCharacters: () => resolveRepository().getAllCharacters(),
+  getAllManufacturers: () => resolveRepository().getAllManufacturers(),
+  getAllRetailers: () => resolveRepository().getAllRetailers(),
+  getAllListings: () => resolveRepository().getAllListings(),
+  getAllCompletedSales: () => resolveRepository().getAllCompletedSales(),
+  getAllMarketEstimates: () => resolveRepository().getAllMarketEstimates(),
+  getItemBySlug: (slug) => resolveRepository().getItemBySlug(slug),
+  getItemsByIds: (ids) => resolveRepository().getItemsByIds(ids),
+  getFranchiseBySlug: (slug) => resolveRepository().getFranchiseBySlug(slug),
+  getCharacterBySlug: (slug) => resolveRepository().getCharacterBySlug(slug),
+  getManufacturerBySlug: (slug) => resolveRepository().getManufacturerBySlug(slug),
+  getListingsByItemId: (itemId) => resolveRepository().getListingsByItemId(itemId),
+  getCompletedSalesByItemId: (itemId) => resolveRepository().getCompletedSalesByItemId(itemId),
+  getMarketEstimateByItemId: (itemId) => resolveRepository().getMarketEstimateByItemId(itemId),
+  searchItems: (params) => resolveRepository().searchItems(params),
 };
+
+export type { CollectiblesRepository, DataSource, ItemSearchParams, PaginatedResult } from './types';
