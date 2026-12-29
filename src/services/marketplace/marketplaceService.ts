@@ -38,18 +38,21 @@ export const marketplaceService = {
       collectiblesRepository.getAllMarketEstimates(),
     ]);
 
+    const itemById = new Map(items.map((item) => [item.id, item]));
+    const retailerById = new Map(retailers.map((retailer) => [retailer.id, retailer]));
+    const estimateByItemId = new Map(estimates.map((estimate) => [estimate.itemId, estimate]));
     const q = (filters.query ?? '').trim().toLowerCase();
 
     return listings
       .map((listing) => {
-        const item = items.find((i) => i.id === listing.itemId);
+        const item = itemById.get(listing.itemId);
         if (!item) return null;
 
         return {
           listing,
           item,
-          retailer: retailers.find((r) => r.id === listing.retailerId),
-          marketEstimate: estimates.find((e) => e.itemId === item.id),
+          retailer: retailerById.get(listing.retailerId),
+          marketEstimate: estimateByItemId.get(item.id),
         };
       })
       .filter((entry): entry is EnrichedListing => entry !== null)

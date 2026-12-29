@@ -53,7 +53,7 @@ export function ok<T>(data: T, options?: { status?: number; cache?: CacheOptions
 export function paginated<T>(
   data: T[],
   pagination: { page: number; pageSize: number; total: number },
-  options?: { cache?: CacheOptions }
+  options?: { cache?: CacheOptions; extra?: Record<string, unknown> }
 ) {
   const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
   return NextResponse.json(
@@ -65,6 +65,7 @@ export function paginated<T>(
         total: pagination.total,
         totalPages,
       } satisfies PaginationMeta,
+      ...(options?.extra ?? {}),
       meta: buildMeta(),
     },
     {

@@ -57,7 +57,7 @@ export default function MarketplaceComparisonTable({ listings }: MarketplaceComp
     return (
       <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
         <Typography variant="body1" color="text.secondary">
-          No active mock listings match your selected filters.
+          No active listings match your selected filters.
         </Typography>
       </Paper>
     );
@@ -162,8 +162,11 @@ export default function MarketplaceComparisonTable({ listings }: MarketplaceComp
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           {listing.title}
                         </Typography>
-                        <Stack direction="row" spacing={0.75} sx={{ mt: 0.5, alignItems: 'center' }}>
+                        <Stack direction="row" spacing={0.75} sx={{ mt: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
                           <Chip label={CATEGORY_LABELS[item.category]} size="small" variant="outlined" />
+                          {listing.isMockData && (
+                            <Chip label="Mock" size="small" color="warning" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
+                          )}
                           <Typography variant="caption" color="text.secondary">
                             Canonical: {item.name}
                           </Typography>

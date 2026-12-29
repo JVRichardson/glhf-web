@@ -16,6 +16,14 @@ const VALID_CATEGORIES = new Set<CategorySlug>([
   'other-collectibles',
 ]);
 
+export interface PromotedVariantDraft {
+  variantName: string;
+  region: string;
+  edition?: string;
+  releaseYear?: number;
+  imageUrls?: string[];
+}
+
 export interface PromotedItemDraft {
   itemId: string;
   slug: string;
@@ -30,6 +38,7 @@ export interface PromotedItemDraft {
   releaseYear: number;
   region: string;
   images: Array<{ url: string; altText: string; isPrimary: boolean; sortOrder: number }>;
+  variants: PromotedVariantDraft[];
   skuOrBarcode: string | null;
   identifiers: ItemIdentifier[];
   categoryAttributes: CategoryAttributes;
@@ -46,6 +55,11 @@ const IDENTIFIER_FIELD_MAP: ReadonlyArray<[string, ItemIdentifier['type']]> = [
   ['acn', 'ACN'],
   ['catalogNo', 'CATALOG_NO'],
   ['catalog_no', 'CATALOG_NO'],
+  ['imdbId', 'IMDB'],
+  ['wikidataQid', 'WIKIDATA'],
+  ['tmdbId', 'TMDB'],
+  ['igdbId', 'IGDB'],
+  ['tgdbId', 'TGDB'],
 ];
 
 function extractIdentifiers(payload: Record<string, unknown>): {
@@ -57,6 +71,8 @@ function extractIdentifiers(payload: Record<string, unknown>): {
     const val = payload[key];
     if (typeof val === 'string' && val.trim().length > 0) {
       identifiers.push({ type, value: val.trim() });
+    } else if (typeof val === 'number' && Number.isFinite(val)) {
+      identifiers.push({ type, value: String(val) });
     }
   }
   const direct =
@@ -64,7 +80,9 @@ function extractIdentifiers(payload: Record<string, unknown>): {
       ? payload.skuOrBarcode.trim()
       : typeof payload.barcode === 'string' && payload.barcode.trim().length > 0
         ? payload.barcode.trim()
-        : identifiers[0]?.value ?? null;
+        : identifiers.find(
+            (id) => !['IMDB', 'WIKIDATA', 'TMDB', 'IGDB', 'TGDB'].includes(id.type)
+          )?.value ?? null;
 
   return { skuOrBarcode: direct, identifiers };
 }
@@ -106,23 +124,58 @@ function buildCategoryAttributes(
   manufacturerName: string,
   payload: Record<string, unknown>
 ): CategoryAttributes {
+  const extra: Record<string, unknown> = {};
+  for (const key of [
+    'igdbId',
+    'tmdbId',
+    'tgdbId',
+    'imdbId',
+    'wikidataQid',
+    'wikipediaUrl',
+    'wikipediaTitle',
+    'auCertification',
+    'runtimeMinutes',
+    'mediaType',
+    'seasons',
+    'episodes',
+    'players',
+    'license',
+  ]) {
+    const value = payload[key];
+    if (value !== null && value !== undefined && value !== '') {
+      extra[key] = value;
+    }
+  }
+  if (Array.isArray(payload.alternativeNames) && payload.alternativeNames.length > 0) {
+    extra.alternativeNames = payload.alternativeNames.filter(
+      (n): n is string => typeof n === 'string' && n.trim().length > 0
+    );
+  }
+  if (Array.isArray(payload.platforms) && payload.platforms.length > 0) {
+    extra.platforms = payload.platforms.filter(
+      (n): n is string => typeof n === 'string' && n.trim().length > 0
+    );
+  }
+
   if (category === 'video-games') {
     return {
       platform: typeof payload.platform === 'string' ? payload.platform : 'Multi-platform',
       developer: manufacturerName,
-      publisher: manufacturerName,
+      publisher: typeof payload.publisher === 'string' ? payload.publisher : manufacturerName,
       genre: Array.isArray(payload.genre)
         ? payload.genre.filter((g): g is string => typeof g === 'string')
         : ['Collectible Release'],
+      ...extra,
     };
   }
   if (category === 'movies-tv') {
     return {
       studio: manufacturerName,
-      format: 'Blu-ray',
+      format: payload.mediaType === 'tv' ? 'Box Set' : 'Blu-ray',
+      ...extra,
     };
   }
-  return {};
+  return extra;
 }
 
 export function resolveCanonicalFranchise(rawHint: string | null): {
@@ -210,17 +263,62 @@ export function buildPromotedItemDraft(input: {
   const { slug: franchiseSlug, name: franchiseName } = resolveCanonicalFranchise(rawFranchiseHint);
 
   const fallbackUrl = CATEGORY_PLACEHOLDER_IMAGES[category];
-  const rawImageUrl =
-    typeof payload.imageUrl === 'string' && payload.imageUrl.trim().startsWith('http')
-      ? payload.imageUrl.trim()
-      : null;
+  const candidateUrls: string[] = [];
+  const seenUrls = new Set<string>();
+  const addUrl = (url: unknown) => {
+    if (typeof url !== 'string') return;
+    const clean = url.trim();
+    if (!clean.startsWith('http') || seenUrls.has(clean)) return;
+    seenUrls.add(clean);
+    candidateUrls.push(clean);
+  };
 
-  const images = rawImageUrl
-    ? [
-        { url: rawImageUrl, altText: rawName, isPrimary: true, sortOrder: 0 },
-        { url: fallbackUrl, altText: `${rawName} placeholder`, isPrimary: false, sortOrder: 1 },
-      ]
-    : [{ url: fallbackUrl, altText: rawName, isPrimary: true, sortOrder: 0 }];
+  addUrl(payload.imageUrl);
+  if (Array.isArray(payload.galleryImages)) {
+    for (const u of payload.galleryImages) addUrl(u);
+  }
+  addUrl(payload.backdropUrl);
+
+  const images =
+    candidateUrls.length > 0
+      ? [
+          ...candidateUrls.slice(0, 6).map((url, idx) => ({
+            url,
+            altText: idx === 0 ? rawName : `${rawName} artwork ${idx + 1}`,
+            isPrimary: idx === 0,
+            sortOrder: idx,
+          })),
+          {
+            url: fallbackUrl,
+            altText: `${rawName} placeholder`,
+            isPrimary: false,
+            sortOrder: Math.min(candidateUrls.length, 6),
+          },
+        ]
+      : [{ url: fallbackUrl, altText: rawName, isPrimary: true, sortOrder: 0 }];
+
+  const variants: PromotedVariantDraft[] = Array.isArray(payload.variants)
+    ? payload.variants
+        .filter(
+          (v): v is Record<string, unknown> =>
+            Boolean(v && typeof v === 'object' && typeof (v as Record<string, unknown>).variantName === 'string')
+        )
+        .map((v) => ({
+          variantName: String(v.variantName).trim(),
+          region: typeof v.region === 'string' && v.region.trim() ? v.region.trim() : 'International',
+          edition: typeof v.edition === 'string' && v.edition.trim() ? v.edition.trim() : undefined,
+          releaseYear:
+            typeof v.releaseYear === 'number' && Number.isInteger(v.releaseYear)
+              ? v.releaseYear
+              : undefined,
+          imageUrls: Array.isArray(v.imageUrls)
+            ? v.imageUrls.filter(
+                (u): u is string => typeof u === 'string' && u.trim().startsWith('http')
+              )
+            : undefined,
+        }))
+        .slice(0, 8)
+    : [];
 
   const { skuOrBarcode, identifiers } = extractIdentifiers(payload);
 
@@ -245,6 +343,7 @@ export function buildPromotedItemDraft(input: {
         ? payload.region.trim()
         : 'International',
     images,
+    variants,
     skuOrBarcode,
     identifiers,
     categoryAttributes: buildCategoryAttributes(category, manufacturerName, payload),

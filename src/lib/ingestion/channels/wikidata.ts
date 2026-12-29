@@ -26,6 +26,8 @@ interface SparqlBinding {
   makerName?: { value: string };
   image?: { value: string };
   logo?: { value: string };
+  imdbId?: { value: string };
+  wikiUrl?: { value: string };
 }
 
 interface SparqlResponse {
@@ -36,7 +38,7 @@ interface SparqlResponse {
 
 function buildSparqlQuery(franchiseQid: string, limit: number): string {
   return `
-SELECT ?item ?itemLabel ?itemDescription ?typeLabel (MIN(?releaseDate) AS ?firstRelease) (SAMPLE(?makerLabel) AS ?makerName) (SAMPLE(?img) AS ?image) (SAMPLE(?logoImg) AS ?logo) WHERE {
+SELECT ?item ?itemLabel ?itemDescription ?typeLabel (MIN(?releaseDate) AS ?firstRelease) (SAMPLE(?makerLabel) AS ?makerName) (SAMPLE(?img) AS ?image) (SAMPLE(?logoImg) AS ?logo) (SAMPLE(?imdb) AS ?imdbId) (SAMPLE(?article) AS ?wikiUrl) WHERE {
   { ?item wdt:P8345 wd:${franchiseQid}. }
   UNION
   { ?item wdt:P179 wd:${franchiseQid}. }
@@ -69,6 +71,11 @@ SELECT ?item ?itemLabel ?itemDescription ?typeLabel (MIN(?releaseDate) AS ?first
 
   OPTIONAL { ?item wdt:P18 ?img. }
   OPTIONAL { ?item wdt:P154 ?logoImg. }
+  OPTIONAL { ?item wdt:P345 ?imdb. }
+  OPTIONAL {
+    ?article schema:about ?item;
+             schema:isPartOf <https://en.wikipedia.org/>.
+  }
 
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
@@ -140,6 +147,8 @@ async function fetchFranchiseRecords(
     const logoUrl = toWikimediaThumbnailUrl(row.logo?.value);
     const imageUrl = photoUrl ?? logoUrl;
     const imageKind = photoUrl ? 'photo' : logoUrl ? 'logo' : null;
+    const imdbId = row.imdbId?.value?.trim() || null;
+    const wikipediaUrl = row.wikiUrl?.value?.trim() || null;
 
     records.push({
       sourceName: 'Wikidata',
@@ -150,6 +159,8 @@ async function fetchFranchiseRecords(
       isMockData: false,
       rawPayload: {
         wikidataQid: qid,
+        imdbId,
+        wikipediaUrl,
         name: label,
         description: row.itemDescription?.value ?? '',
         suggestedCategory: row.typeLabel?.value ?? 'other-collectibles',

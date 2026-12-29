@@ -87,10 +87,13 @@ export default function ItemListingsPanel({ listings }: ItemListingsPanelProps) 
                 return (
                   <TableRow key={listing.id} hover>
                     <TableCell>
-                      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                         <Typography variant="body2">{retailer?.name ?? 'Unknown Retailer'}</Typography>
                         {idx === 0 && sorted.length > 1 && (
                           <Chip label="Lowest" size="small" color="success" variant="outlined" />
+                        )}
+                        {listing.isMockData && (
+                          <Chip label="Mock" size="small" color="warning" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                         )}
                       </Stack>
                     </TableCell>
@@ -117,7 +120,7 @@ export default function ItemListingsPanel({ listings }: ItemListingsPanelProps) 
         </TableContainer>
       ) : (
         <Typography variant="body2" color="text.secondary">
-          No active mock retail listings for this item.
+          No active retail listings recorded for this item yet.
         </Typography>
       )}
     </Paper>

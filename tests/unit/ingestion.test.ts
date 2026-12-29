@@ -104,14 +104,25 @@ describe('channel registry & isolation', () => {
     }
   });
 
-  it('registers all 5 isolated source channels with clear licensing and data kind', () => {
-    expect(getChannelIds()).toEqual(['wikidata', 'igdb', 'tmdb', 'ebay-au', 'csv']);
-    expect(listChannels().length).toBe(5);
+  it('registers all 7 isolated source channels with clear licensing and data kind', () => {
+    expect(getChannelIds()).toEqual([
+      'wikidata',
+      'wikipedia',
+      'igdb',
+      'thegamesdb',
+      'tmdb',
+      'ebay-au',
+      'csv',
+    ]);
+    expect(listChannels().length).toBe(7);
     expect(getChannel('unknown')).toBeNull();
 
     expect(getChannel('wikidata')?.commercialSafe).toBe(true);
     expect(getChannel('wikidata')?.checkConfig().ready).toBe(true);
+    expect(getChannel('wikipedia')?.commercialSafe).toBe(true);
+    expect(getChannel('wikipedia')?.checkConfig().ready).toBe(true);
     expect(getChannel('igdb')?.commercialSafe).toBe(false);
+    expect(getChannel('thegamesdb')?.commercialSafe).toBe(false);
     expect(getChannel('tmdb')?.commercialSafe).toBe(false);
     expect(getChannel('ebay-au')?.dataKind).toBe('listings');
   });
@@ -119,6 +130,7 @@ describe('channel registry & isolation', () => {
   it('reports missing env vars cleanly for unconfigured keyed channels', () => {
     delete process.env.TWITCH_CLIENT_ID;
     delete process.env.TWITCH_CLIENT_SECRET;
+    delete process.env.THEGAMESDB_API_KEY;
     delete process.env.TMDB_API_KEY;
     delete process.env.EBAY_CLIENT_ID;
     delete process.env.EBAY_CLIENT_SECRET;
@@ -127,6 +139,7 @@ describe('channel registry & isolation', () => {
       'TWITCH_CLIENT_ID',
       'TWITCH_CLIENT_SECRET',
     ]);
+    expect(getChannel('thegamesdb')?.checkConfig().missingEnvVars).toEqual(['THEGAMESDB_API_KEY']);
     expect(getChannel('tmdb')?.checkConfig().missingEnvVars).toEqual(['TMDB_API_KEY']);
     expect(getChannel('ebay-au')?.checkConfig().missingEnvVars).toEqual([
       'EBAY_CLIENT_ID',

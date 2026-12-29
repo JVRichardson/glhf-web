@@ -75,12 +75,24 @@ export type ItemIdentifierType =
   | 'ASIN'
   | 'SKU'
   | 'ACN'
-  | 'CATALOG_NO';
+  | 'CATALOG_NO'
+  | 'IMDB'
+  | 'TMDB'
+  | 'IGDB'
+  | 'WIKIDATA'
+  | 'TGDB';
 
 export interface ItemIdentifier {
   type: ItemIdentifierType;
   value: string;
   region?: string;
+}
+
+export interface ItemImageMedia {
+  url: string;
+  altText?: string;
+  variantId?: string;
+  isPrimary?: boolean;
 }
 
 export interface ItemVariantSummary {
@@ -93,6 +105,7 @@ export interface ItemVariantSummary {
   skuOrBarcode?: string;
   identifiers?: ItemIdentifier[];
   releaseYear?: number;
+  imageUrl?: string;
   isDefault: boolean;
 }
 
@@ -109,6 +122,7 @@ export interface CollectibleItem {
   releaseYear: number;
   region: string;
   images: string[];
+  imageMedia?: ItemImageMedia[];
   variants?: ItemVariantSummary[];
   categoryAttributes: CategoryAttributes;
   relationships: ItemRelationship[];

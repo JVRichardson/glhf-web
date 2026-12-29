@@ -39,19 +39,23 @@ describe('AI discovery agent planner', () => {
 
   it('validates discovery plans with Zod and builds channel-aware prompts', () => {
     const valid = discoveryPlanSchema.parse({
-      summary: 'Find classic Capcom fighting games and movies',
+      summary: 'Find classic Capcom fighting games, box art, wiki notes, and movies',
       queries: [
         { channel: 'igdb', query: 'Street Fighter II', limit: 3, reason: 'Core arcade classic' },
+        { channel: 'thegamesdb', query: 'Street Fighter II', limit: 2, reason: 'Platform box art' },
+        { channel: 'wikipedia', query: 'Street Fighter II', limit: 1, reason: 'Edition summary' },
         { channel: 'tmdb', query: 'Street Fighter', limit: 2, reason: 'Tie-in film' },
       ],
     });
-    expect(valid.queries.length).toBe(2);
+    expect(valid.queries.length).toBe(4);
 
     const prompt = buildPlannerPrompt('90s Capcom', {
-      readyChannels: ['wikidata', 'igdb', 'tmdb'],
+      readyChannels: ['wikidata', 'wikipedia', 'igdb', 'thegamesdb', 'tmdb'],
       maxQueries: 4,
     });
-    expect(prompt).toContain('wikidata, igdb, tmdb');
+    expect(prompt).toContain('wikidata, wikipedia, igdb, thegamesdb, tmdb');
+    expect(prompt).toContain('wikipedia:');
+    expect(prompt).toContain('thegamesdb:');
     expect(prompt).toContain('NEVER invent items, barcodes, prices, or URLs');
     expect(prompt).toContain('at most 4 queries');
   });

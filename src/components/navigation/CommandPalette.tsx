@@ -24,6 +24,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import HistoryIcon from '@mui/icons-material/History';
 import { useCollectorTheme } from '@/theme/CollectorThemeProvider';
 import { THEME_PRESETS, type CollectorThemeId } from '@/theme/theme';
 import type { CollectibleItem, Franchise } from '@/types/collectibles';
@@ -45,6 +46,8 @@ interface FranchisesApiResponse {
   data?: Array<{ franchise: Franchise; itemCount: number }>;
 }
 
+const RECENT_SEARCHES_KEY = 'collector-recent-searches-v1';
+
 export default function CommandPalette({
   initialItems = [],
   initialFranchises = [],
@@ -54,6 +57,8 @@ export default function CommandPalette({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [defaultItems, setDefaultItems] = useState<CollectibleItem[]>(initialItems);
   const [defaultFranchises, setDefaultFranchises] = useState<Franchise[]>(initialFranchises);
   const [searchItems, setSearchItems] = useState<CollectibleItem[]>(initialItems.slice(0, 4));
@@ -64,11 +69,44 @@ export default function CommandPalette({
     initialItems.length > 0 && initialFranchises.length > 0
   );
 
+  const loadRecentSearches = () => {
+    try {
+      const saved = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as string[];
+        if (Array.isArray(parsed)) {
+          setRecentSearches(parsed.filter((s) => typeof s === 'string').slice(0, 4));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const recordRecentSearch = (term: string) => {
+    const clean = term.trim();
+    if (clean.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 4);
+      try {
+        window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setOpen((prev) => !prev);
+        setOpen((prev) => {
+          if (!prev) {
+            loadRecentSearches();
+          }
+          return !prev;
+        });
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -145,9 +183,13 @@ export default function CommandPalette({
   const handleClose = () => {
     setOpen(false);
     setQuery('');
+    setActiveIndex(0);
   };
 
-  const navigateTo = (href: string) => {
+  const navigateTo = (href: string, searchTermToSave?: string) => {
+    if (searchTermToSave) {
+      recordRecentSearch(searchTermToSave);
+    }
     handleClose();
     router.push(href);
   };
@@ -166,6 +208,59 @@ export default function CommandPalette({
       (t) => t.label.toLowerCase().includes(q) || t.tagline.toLowerCase().includes(q)
     );
   }, [q]);
+
+  const flatActionKeys = useMemo<string[]>(() => {
+    const keys: string[] = [];
+    if (!q) {
+      keys.push('quick-dashboard', 'quick-marketplace', 'quick-scout');
+    }
+    for (const f of searchFranchises) keys.push(`fr-${f.id}`);
+    for (const item of searchItems) keys.push(`item-${item.id}`);
+    for (const preset of matchedThemes) keys.push(`theme-${preset.id}`);
+    return keys;
+  }, [q, searchFranchises, searchItems, matchedThemes]);
+
+  const actionIndexByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    flatActionKeys.forEach((key, idx) => map.set(key, idx));
+    return map;
+  }, [flatActionKeys]);
+
+  const runActionByKey = (key: string) => {
+    if (key === 'quick-dashboard') return navigateTo('/dashboard');
+    if (key === 'quick-marketplace') return navigateTo('/marketplace');
+    if (key === 'quick-scout') return navigateTo('/scout');
+    if (key.startsWith('fr-')) {
+      const fr = searchFranchises.find((f) => `fr-${f.id}` === key);
+      if (fr) return navigateTo(`/franchises/${fr.slug}`, query);
+    }
+    if (key.startsWith('item-')) {
+      const item = searchItems.find((i) => `item-${i.id}` === key);
+      if (item) return navigateTo(`/items/${item.slug}`, query);
+    }
+    if (key.startsWith('theme-')) {
+      const preset = matchedThemes.find((t) => `theme-${t.id}` === key);
+      if (preset) return switchTheme(preset.id);
+    }
+  };
+
+  const safeActiveIndex =
+    flatActionKeys.length > 0 && activeIndex < flatActionKeys.length ? activeIndex : 0;
+
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (flatActionKeys.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((safeActiveIndex + 1) % flatActionKeys.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((safeActiveIndex - 1 + flatActionKeys.length) % flatActionKeys.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const targetKey = flatActionKeys[safeActiveIndex] ?? flatActionKeys[0];
+      if (targetKey) runActionByKey(targetKey);
+    }
+  };
 
   const showEmpty =
     !loading &&
@@ -199,7 +294,11 @@ export default function CommandPalette({
           size="small"
           placeholder="Type a collectible, franchise, or theme name (e.g. Matrix, CPS-2, AvP)..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIndex(0);
+          }}
+          onKeyDown={handleInputKeyDown}
           slotProps={{
             input: {
               startAdornment: (
@@ -229,6 +328,34 @@ export default function CommandPalette({
       <Divider />
 
       <DialogContent sx={{ p: 1.5, maxHeight: 420 }}>
+        {/* Recent Searches */}
+        {!q && recentSearches.length > 0 && (
+          <Box sx={{ mb: 1.5, px: 1.5 }}>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mb: 0.75 }}>
+              <HistoryIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700, textTransform: 'uppercase' }}
+              >
+                Recent
+              </Typography>
+            </Stack>
+            <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+              {recentSearches.map((term) => (
+                <Chip
+                  key={term}
+                  label={term}
+                  size="small"
+                  variant="outlined"
+                  clickable
+                  onClick={() => setQuery(term)}
+                />
+              ))}
+            </Stack>
+          </Box>
+        )}
+
         {/* Quick Navigation */}
         {!q && (
           <Box sx={{ mb: 1.5 }}>
@@ -240,7 +367,11 @@ export default function CommandPalette({
               Quick Jump
             </Typography>
             <List dense disablePadding>
-              <ListItemButton onClick={() => navigateTo('/dashboard')} sx={{ borderRadius: 1.5 }}>
+              <ListItemButton
+                selected={safeActiveIndex === actionIndexByKey.get('quick-dashboard')}
+                onClick={() => navigateTo('/dashboard')}
+                sx={{ borderRadius: 1.5 }}
+              >
                 <ListItemIcon sx={{ minWidth: 34 }}>
                   <DashboardOutlinedIcon fontSize="small" color="primary" />
                 </ListItemIcon>
@@ -249,13 +380,30 @@ export default function CommandPalette({
                   secondary="Personal Vault, ROI & AU telemetry"
                 />
               </ListItemButton>
-              <ListItemButton onClick={() => navigateTo('/marketplace')} sx={{ borderRadius: 1.5 }}>
+              <ListItemButton
+                selected={safeActiveIndex === actionIndexByKey.get('quick-marketplace')}
+                onClick={() => navigateTo('/marketplace')}
+                sx={{ borderRadius: 1.5 }}
+              >
                 <ListItemIcon sx={{ minWidth: 34 }}>
                   <StorefrontOutlinedIcon fontSize="small" color="secondary" />
                 </ListItemIcon>
                 <ListItemText
                   primary="Australian Marketplace Comparison"
                   secondary="Compare landed AUD prices & shipping"
+                />
+              </ListItemButton>
+              <ListItemButton
+                selected={safeActiveIndex === actionIndexByKey.get('quick-scout')}
+                onClick={() => navigateTo('/scout')}
+                sx={{ borderRadius: 1.5 }}
+              >
+                <ListItemIcon sx={{ minWidth: 34 }}>
+                  <AutoAwesomeIcon fontSize="small" color="primary" />
+                </ListItemIcon>
+                <ListItemText
+                  primary="AI Discovery Scout"
+                  secondary="Search IGDB, TMDB & Wikidata with AI"
                 />
               </ListItemButton>
             </List>
@@ -276,7 +424,8 @@ export default function CommandPalette({
               {searchFranchises.map((f) => (
                 <ListItemButton
                   key={f.id}
-                  onClick={() => navigateTo(`/franchises/${f.slug}`)}
+                  selected={safeActiveIndex === actionIndexByKey.get(`fr-${f.id}`)}
+                  onClick={() => navigateTo(`/franchises/${f.slug}`, query)}
                   sx={{ borderRadius: 1.5 }}
                 >
                   <ListItemIcon sx={{ minWidth: 34 }}>
@@ -304,7 +453,8 @@ export default function CommandPalette({
               {searchItems.map((item) => (
                 <ListItemButton
                   key={item.id}
-                  onClick={() => navigateTo(`/items/${item.slug}`)}
+                  selected={safeActiveIndex === actionIndexByKey.get(`item-${item.id}`)}
+                  onClick={() => navigateTo(`/items/${item.slug}`, query)}
                   sx={{ borderRadius: 1.5 }}
                 >
                   <ListItemIcon sx={{ minWidth: 34 }}>
@@ -334,6 +484,7 @@ export default function CommandPalette({
               {matchedThemes.map((preset) => (
                 <ListItemButton
                   key={preset.id}
+                  selected={safeActiveIndex === actionIndexByKey.get(`theme-${preset.id}`)}
                   onClick={() => switchTheme(preset.id)}
                   sx={{ borderRadius: 1.5 }}
                 >

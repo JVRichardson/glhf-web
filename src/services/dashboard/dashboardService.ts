@@ -44,6 +44,10 @@ export const dashboardService = {
       collectiblesRepository.getAllMarketEstimates(),
     ]);
 
+    const itemById = new Map(items.map((item) => [item.id, item]));
+    const retailerById = new Map(retailers.map((retailer) => [retailer.id, retailer]));
+    const estimateByItemId = new Map(estimates.map((estimate) => [estimate.itemId, estimate]));
+
     const categoryCounts = new Map<CategorySlug, number>();
     for (const item of items) {
       categoryCounts.set(item.category, (categoryCounts.get(item.category) ?? 0) + 1);
@@ -59,10 +63,10 @@ export const dashboardService = {
 
     const marketHighlights: MarketHighlightRow[] = listings
       .map((listing) => {
-        const item = items.find((i) => i.id === listing.itemId);
+        const item = itemById.get(listing.itemId);
         if (!item) return null;
 
-        const marketEstimate = estimates.find((e) => e.itemId === item.id);
+        const marketEstimate = estimateByItemId.get(item.id);
         const deltaPercent =
           marketEstimate && marketEstimate.estimatedMedian > 0
             ? Math.round(
@@ -75,7 +79,7 @@ export const dashboardService = {
         return {
           listing,
           item,
-          retailer: retailers.find((r) => r.id === listing.retailerId),
+          retailer: retailerById.get(listing.retailerId),
           marketEstimate,
           deltaPercent,
         };
@@ -91,7 +95,7 @@ export const dashboardService = {
       .sort((a, b) => b.soldDate.localeCompare(a.soldDate))
       .map((sale) => ({
         sale,
-        item: items.find((i) => i.id === sale.itemId),
+        item: itemById.get(sale.itemId),
       }));
 
     return {

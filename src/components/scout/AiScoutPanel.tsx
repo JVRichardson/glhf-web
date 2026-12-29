@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Alert,
   Box,
@@ -55,6 +56,7 @@ const EXAMPLE_PROMPTS = [
 ];
 
 export default function AiScoutPanel() {
+  const router = useRouter();
   const { isWatchlisted, isWishlisted, toggleWatchlist, toggleWishlist } = useCollection();
 
   const [prompt, setPrompt] = useState('');
@@ -63,8 +65,35 @@ export default function AiScoutPanel() {
   const [feedback, setFeedback] = useState<{ text: string; slug?: string } | null>(null);
   const [planSummary, setPlanSummary] = useState<string | null>(null);
   const [planQueries, setPlanQueries] = useState<ScoutPlanQuery[]>([]);
+  const [skippedQueries, setSkippedQueries] = useState<Array<{ planned: ScoutPlanQuery; reason: string }>>([]);
+  const [queryErrors, setQueryErrors] = useState<Array<{ planned: ScoutPlanQuery; message: string }>>([]);
   const [candidates, setCandidates] = useState<ScoutCandidate[]>([]);
+  const [sourceFilter, setSourceFilter] = useState<string>('ALL');
   const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const sourceCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of candidates) {
+      counts.set(c.sourceName, (counts.get(c.sourceName) ?? 0) + 1);
+    }
+    return counts;
+  }, [candidates]);
+
+  const visibleCandidates = useMemo(() => {
+    if (sourceFilter === 'ALL') return candidates;
+    return candidates.filter((c) => c.sourceName === sourceFilter);
+  }, [candidates, sourceFilter]);
+
+  const clearResults = () => {
+    setErrorMsg(null);
+    setFeedback(null);
+    setPlanSummary(null);
+    setPlanQueries([]);
+    setSkippedQueries([]);
+    setQueryErrors([]);
+    setCandidates([]);
+    setSourceFilter('ALL');
+  };
 
   const runScout = async (textToRun: string) => {
     const clean = textToRun.trim();
@@ -90,7 +119,10 @@ export default function AiScoutPanel() {
 
       setPlanSummary(json.data.plan.summary);
       setPlanQueries(json.data.plan.queries);
+      setSkippedQueries(json.data.skipped ?? []);
+      setQueryErrors(json.data.errors ?? []);
       setCandidates(json.data.candidates);
+      setSourceFilter('ALL');
       if (json.data.candidates.length === 0) {
         setFeedback({ text: 'No matching verified items found. Try a broader franchise or title.' });
       }
@@ -142,6 +174,7 @@ export default function AiScoutPanel() {
       )
     );
 
+    router.refresh();
     return json.data;
   };
 
@@ -283,9 +316,17 @@ export default function AiScoutPanel() {
 
       {planSummary && (
         <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-            AI Search Plan
-          </Typography>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 0.75, gap: 1 }}
+          >
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              AI Search Plan
+            </Typography>
+            <Button size="small" variant="text" onClick={clearResults}>
+              Clear Results
+            </Button>
+          </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
             {planSummary}
           </Typography>
@@ -301,12 +342,63 @@ export default function AiScoutPanel() {
               />
             ))}
           </Stack>
+
+          {(skippedQueries.length > 0 || queryErrors.length > 0) && (
+            <Stack spacing={1} sx={{ mt: 2 }}>
+              {skippedQueries.length > 0 && (
+                <Alert severity="info" variant="outlined" sx={{ py: 0.5 }}>
+                  <strong>Skipped ({skippedQueries.length}):</strong>{' '}
+                  {skippedQueries
+                    .map((entry) => `${entry.planned.channel} (${entry.reason})`)
+                    .join('; ')}
+                </Alert>
+              )}
+              {queryErrors.length > 0 && (
+                <Alert severity="warning" variant="outlined" sx={{ py: 0.5 }}>
+                  <strong>Partial channel errors ({queryErrors.length}):</strong>{' '}
+                  {queryErrors
+                    .map((entry) => `${entry.planned.channel} (${entry.message})`)
+                    .join('; ')}
+                </Alert>
+              )}
+            </Stack>
+          )}
         </Paper>
       )}
 
       {candidates.length > 0 && (
-        <Grid container spacing={3}>
-          {candidates.map((candidate) => {
+        <>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            sx={{ mb: 2, flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}
+          >
+            <Typography variant="caption" color="text.secondary">
+              Filter source:
+            </Typography>
+            <Chip
+              label={`All (${candidates.length})`}
+              size="small"
+              clickable
+              color={sourceFilter === 'ALL' ? 'primary' : 'default'}
+              variant={sourceFilter === 'ALL' ? 'filled' : 'outlined'}
+              onClick={() => setSourceFilter('ALL')}
+            />
+            {Array.from(sourceCounts.entries()).map(([src, count]) => (
+              <Chip
+                key={src}
+                label={`${src} (${count})`}
+                size="small"
+                clickable
+                color={sourceFilter === src ? 'primary' : 'default'}
+                variant={sourceFilter === src ? 'filled' : 'outlined'}
+                onClick={() => setSourceFilter(src)}
+              />
+            ))}
+          </Stack>
+
+          <Grid container spacing={3}>
+            {visibleCandidates.map((candidate) => {
             const watchlisted = Boolean(
               candidate.existingItemId && isWatchlisted(candidate.existingItemId)
             );
@@ -432,7 +524,8 @@ export default function AiScoutPanel() {
               </Grid>
             );
           })}
-        </Grid>
+          </Grid>
+        </>
       )}
     </Box>
   );

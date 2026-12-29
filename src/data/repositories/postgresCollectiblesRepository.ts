@@ -25,6 +25,7 @@ import type {
   CompletedSaleRecord,
   Franchise,
   ItemIdentifier,
+  ItemImageMedia,
   ItemRelationship,
   ItemVariantSummary,
   Manufacturer,
@@ -33,6 +34,7 @@ import type {
   Retailer,
 } from '@/types/collectibles';
 import type {
+  CatalogueStats,
   CollectiblesRepository,
   ItemSearchParams,
   PaginatedResult,
@@ -97,6 +99,20 @@ async function hydrateItems(
       label: rel.label ?? undefined,
     }));
 
+    const itemImgRows = imagesByItem.get(row.id) ?? [];
+    const imageMedia: ItemImageMedia[] = itemImgRows.map((img) => ({
+      url: img.url,
+      altText: img.altText || undefined,
+      variantId: img.variantId ?? undefined,
+      isPrimary: img.isPrimary,
+    }));
+    const firstImageByVariant = new Map<string, string>();
+    for (const img of itemImgRows) {
+      if (img.variantId && !firstImageByVariant.has(img.variantId)) {
+        firstImageByVariant.set(img.variantId, img.url);
+      }
+    }
+
     const variants: ItemVariantSummary[] = (variantsByItem.get(row.id) ?? []).map((v) => {
       const rawIds = v.variantAttributes?.identifiers;
       const identifiers = Array.isArray(rawIds)
@@ -119,6 +135,7 @@ async function hydrateItems(
         skuOrBarcode: v.skuOrBarcode ?? undefined,
         identifiers: identifiers && identifiers.length > 0 ? identifiers : undefined,
         releaseYear: v.releaseYear ?? undefined,
+        imageUrl: firstImageByVariant.get(v.id),
         isDefault: v.isDefault,
       };
     });
@@ -135,7 +152,8 @@ async function hydrateItems(
       characterIds: (charactersByItem.get(row.id) ?? []).map((c) => c.characterId),
       releaseYear: row.releaseYear,
       region: row.region,
-      images: (imagesByItem.get(row.id) ?? []).map((img) => img.url),
+      images: itemImgRows.map((img) => img.url),
+      imageMedia: imageMedia.length > 0 ? imageMedia : undefined,
       variants: variants.length > 0 ? variants : undefined,
       categoryAttributes: row.categoryAttributes,
       relationships,
@@ -316,6 +334,160 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
     return hydrateEstimates(rows);
   },
 
+  async getItemIdentifiers(): Promise<Array<{ id: string; slug: string }>> {
+    const db = getDb();
+    return db.select({ id: items.id, slug: items.slug }).from(items);
+  },
+
+  async getCatalogueStats(): Promise<CatalogueStats> {
+    const db = getDb();
+    const [
+      [itemAgg],
+      [franchiseAgg],
+      [listingAgg],
+      [retailerAgg],
+      [estimateAgg],
+    ] = await Promise.all([
+      db
+        .select({
+          total: sql<number>`count(*)::int`,
+          verified: sql<number>`count(*) FILTER (WHERE ${items.isMockData} = false)::int`,
+          mock: sql<number>`count(*) FILTER (WHERE ${items.isMockData} = true)::int`,
+        })
+        .from(items),
+      db.select({ count: sql<number>`count(*)::int` }).from(franchises),
+      db.select({ count: sql<number>`count(*)::int` }).from(productListings),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(retailers)
+        .where(eq(retailers.isActive, true)),
+      db
+        .select({
+          totalMedian: sql<string>`coalesce(sum(${marketEstimates.estimatedMedian}), 0)`,
+        })
+        .from(marketEstimates),
+    ]);
+
+    return {
+      totalItems: itemAgg?.total ?? 0,
+      verifiedItems: itemAgg?.verified ?? 0,
+      mockItems: itemAgg?.mock ?? 0,
+      totalFranchises: franchiseAgg?.count ?? 0,
+      totalActiveListings: listingAgg?.count ?? 0,
+      totalTrackedRetailers: retailerAgg?.count ?? 0,
+      totalEstimatedCatalogueMedianAUD: toNumber(estimateAgg?.totalMedian ?? 0),
+    };
+  },
+
+  async searchFranchisesByName(query: string, limit = 5): Promise<Franchise[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const db = getDb();
+    const pattern = `%${q}%`;
+    const rows = await db
+      .select()
+      .from(franchises)
+      .where(
+        or(
+          sql`${franchises.name} ILIKE ${pattern}`,
+          sql`similarity(${franchises.name}, ${q}) > 0.25`
+        )
+      )
+      .orderBy(desc(sql`similarity(${franchises.name}, ${q})`), asc(franchises.name))
+      .limit(limit);
+
+    if (rows.length === 0) return [];
+    const relRows = await db
+      .select()
+      .from(franchiseRelations)
+      .where(inArray(franchiseRelations.franchiseId, rows.map((r) => r.id)));
+    const relsByFranchise = groupByKey(relRows, (r) => r.franchiseId);
+
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      relatedFranchiseIds: (relsByFranchise.get(row.id) ?? []).map((r) => r.relatedFranchiseId),
+      isMockData: row.isMockData,
+    }));
+  },
+
+  async getFranchisesByIds(ids: string[]): Promise<Franchise[]> {
+    if (ids.length === 0) return [];
+    const db = getDb();
+    const [rows, relRows] = await Promise.all([
+      db.select().from(franchises).where(inArray(franchises.id, ids)).orderBy(asc(franchises.name)),
+      db.select().from(franchiseRelations).where(inArray(franchiseRelations.franchiseId, ids)),
+    ]);
+    const relsByFranchise = groupByKey(relRows, (r) => r.franchiseId);
+
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      relatedFranchiseIds: (relsByFranchise.get(row.id) ?? []).map((r) => r.relatedFranchiseId),
+      isMockData: row.isMockData,
+    }));
+  },
+
+  async getCharactersByIds(ids: string[]): Promise<Character[]> {
+    if (ids.length === 0) return [];
+    const db = getDb();
+    const [rows, linkRows] = await Promise.all([
+      db.select().from(characters).where(inArray(characters.id, ids)).orderBy(asc(characters.name)),
+      db.select().from(characterFranchises).where(inArray(characterFranchises.characterId, ids)),
+    ]);
+    const frByChar = groupByKey(linkRows, (r) => r.characterId);
+
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      franchiseIds: (frByChar.get(row.id) ?? []).map((r) => r.franchiseId),
+      isMockData: row.isMockData,
+    }));
+  },
+
+  async getManufacturerById(id: string): Promise<Manufacturer | null> {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(manufacturers)
+      .where(eq(manufacturers.id, id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      country: row.country,
+      isMockData: row.isMockData,
+    };
+  },
+
+  async getRetailersByIds(ids: string[]): Promise<Retailer[]> {
+    if (ids.length === 0) return [];
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(retailers)
+      .where(and(eq(retailers.isActive, true), inArray(retailers.id, ids)))
+      .orderBy(asc(retailers.name));
+
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      country: row.country,
+      websiteUrl: row.websiteUrl,
+      isMockData: row.isMockData,
+    }));
+  },
+
   async getItemBySlug(slug: string): Promise<CollectibleItem | null> {
     const db = getDb();
     const rows = await db.select().from(items).where(eq(items.slug, slug)).limit(1);
@@ -438,6 +610,11 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
     if (params.yearTo !== undefined) {
       conditions.push(lte(items.releaseYear, params.yearTo));
     }
+    if (params.sourceFilter === 'verified') {
+      conditions.push(eq(items.isMockData, false));
+    } else if (params.sourceFilter === 'mock') {
+      conditions.push(eq(items.isMockData, true));
+    }
     if (params.franchiseId) {
       conditions.push(
         sql`EXISTS (
@@ -449,26 +626,34 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
     }
 
     const q = (params.query ?? '').trim();
+    const ftsVector = sql`to_tsvector('english', coalesce(${items.name}, '') || ' ' || coalesce(${items.subcategory}, '') || ' ' || coalesce(${items.description}, ''))`;
+    const tsQuery = sql`plainto_tsquery('english', ${q})`;
+
     if (q.length > 0) {
       const pattern = `%${q}%`;
       conditions.push(
         or(
+          sql`${ftsVector} @@ ${tsQuery}`,
+          sql`${items.name} % ${q}`,
           sql`${items.name} ILIKE ${pattern}`,
           sql`${items.description} ILIKE ${pattern}`,
           sql`${items.subcategory} ILIKE ${pattern}`,
           sql`EXISTS (
             SELECT 1 FROM ${manufacturers} m
-            WHERE m.id = ${items.manufacturerId} AND m.name ILIKE ${pattern}
+            WHERE m.id = ${items.manufacturerId}
+              AND (m.name ILIKE ${pattern} OR m.name % ${q})
           )`,
           sql`EXISTS (
             SELECT 1 FROM ${itemFranchises} ifj
             JOIN ${franchises} f ON f.id = ifj.franchise_id
-            WHERE ifj.item_id = ${items.id} AND f.name ILIKE ${pattern}
+            WHERE ifj.item_id = ${items.id}
+              AND (f.name ILIKE ${pattern} OR f.name % ${q})
           )`,
           sql`EXISTS (
             SELECT 1 FROM ${itemCharacters} icj
             JOIN ${characters} c ON c.id = icj.character_id
-            WHERE icj.item_id = ${items.id} AND c.name ILIKE ${pattern}
+            WHERE icj.item_id = ${items.id}
+              AND (c.name ILIKE ${pattern} OR c.name % ${q})
           )`,
           sql`EXISTS (
             SELECT 1 FROM ${itemVariants} iv
@@ -486,12 +671,36 @@ export const postgresCollectiblesRepository: CollectiblesRepository = {
       .from(items)
       .where(whereClause);
 
+    const sort = params.sort ?? (q.length > 0 ? 'relevance' : 'name_asc');
     let query = db
       .select()
       .from(items)
       .where(whereClause)
-      .orderBy(asc(items.name))
       .$dynamic();
+
+    if (sort === 'year_desc') {
+      query = query.orderBy(desc(items.releaseYear), asc(items.name));
+    } else if (sort === 'year_asc') {
+      query = query.orderBy(asc(items.releaseYear), asc(items.name));
+    } else if (sort === 'newest') {
+      query = query.orderBy(desc(items.createdAt), asc(items.name));
+    } else if (sort === 'relevance' && q.length > 0) {
+      const lowerQ = q.toLowerCase();
+      const prefixPattern = `${lowerQ}%`;
+      const relevanceScore = sql<number>`
+        (CASE
+          WHEN lower(${items.name}) = ${lowerQ} THEN 100
+          WHEN lower(${items.name}) LIKE ${prefixPattern} THEN 60
+          WHEN lower(${items.name}) LIKE ${`%${lowerQ}%`} THEN 35
+          ELSE 0
+        END)
+        + (ts_rank_cd(${ftsVector}, ${tsQuery}) * 20)
+        + (similarity(${items.name}, ${q}) * 15)
+      `;
+      query = query.orderBy(desc(relevanceScore), asc(items.name));
+    } else {
+      query = query.orderBy(asc(items.name));
+    }
 
     if (params.offset !== undefined && params.offset > 0) {
       query = query.offset(params.offset);

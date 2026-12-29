@@ -34,7 +34,7 @@ export default function Footer() {
               This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-              Video game metadata &amp; cover art powered by IGDB and open CC0 reference data from Wikidata.
+              Game metadata &amp; artwork from IGDB &amp; TheGamesDB; open reference data from Wikidata (CC0) and Wikipedia (CC BY-SA 4.0).
             </Typography>
           </Box>
         </Stack>

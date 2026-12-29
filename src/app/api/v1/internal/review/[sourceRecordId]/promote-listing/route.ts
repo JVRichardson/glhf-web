@@ -1,5 +1,6 @@
 import { connection, type NextRequest } from 'next/server';
 import { apiError, handleRouteError, ok } from '@/lib/api/http';
+import { revalidateCatalogueTags } from '@/lib/cache/revalidate';
 import { requireIngestionKey } from '@/lib/ingestion/auth';
 import { promoteListingRecord } from '@/services/ingestion/ingestionService';
 
@@ -34,6 +35,8 @@ export async function POST(
         'No confident barcode or title match found. Pass { "itemId": "..." } to link manually.'
       );
     }
+
+    revalidateCatalogueTags(['catalogue', 'catalogue-items', 'catalogue-stats']);
 
     return ok(result);
   } catch (err) {

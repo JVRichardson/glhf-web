@@ -1,7 +1,7 @@
 import { connection, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { apiError, handleRouteError, ok } from '@/lib/api/http';
-import { collectiblesRepository } from '@/data/repositories/collectiblesRepository';
+import { discoveryService } from '@/services/search/discoveryService';
 import { executeDiscoveryPlan, generateDiscoveryPlan } from '@/lib/ingestion/agent';
 import { buildPromotedItemDraft } from '@/lib/ingestion/promoter';
 import type { IngestRecordInput } from '@/lib/ingestion/schemas';
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
 
     const [{ provider, plan }, existingItems] = await Promise.all([
       generateDiscoveryPlan(parsed.prompt, { maxQueries: parsed.maxQueries }),
-      collectiblesRepository.getAllItems(),
+      discoveryService.getItemIdentifiers(),
     ]);
 
     // Filter out active-listing-only channels from reference scouting

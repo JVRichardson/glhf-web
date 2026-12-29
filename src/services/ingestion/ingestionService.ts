@@ -20,7 +20,7 @@ import {
   buildPromotedListingDraft,
   matchItemIdByTitleOrBarcode,
 } from '@/lib/ingestion/listingPromoter';
-import { buildPromotedItemDraft } from '@/lib/ingestion/promoter';
+import { buildPromotedItemDraft, slugify } from '@/lib/ingestion/promoter';
 import {
   computeMarketEstimateFromSales,
   hasListingSnapshotChanged,
@@ -261,12 +261,43 @@ export async function promoteSourceRecord(sourceRecordId: string) {
     linkedFranchise = true;
   }
 
-  // Sync primary + fallback images cleanly
+  // Persist regional / platform release variants discovered during ingestion
+  // and map any variant-specific artwork URLs to their variantId.
+  const variantIdByImageUrl = new Map<string, string>();
+  for (const variant of draft.variants) {
+    const vSlug = slugify(`${draft.slug}-${variant.variantName}`).slice(0, 150);
+    if (!vSlug) continue;
+    const vId = `var-${crypto.createHash('sha1').update(vSlug).digest('hex').slice(0, 12)}`;
+    await db
+      .insert(itemVariants)
+      .values({
+        id: vId,
+        itemId: draft.itemId,
+        slug: vSlug,
+        variantName: variant.variantName,
+        region: variant.region,
+        edition: variant.edition ?? null,
+        releaseYear: variant.releaseYear ?? draft.releaseYear,
+        variantAttributes: {},
+        isDefault: false,
+      })
+      .onConflictDoNothing();
+
+    for (const url of variant.imageUrls ?? []) {
+      const clean = url.trim();
+      if (clean && !variantIdByImageUrl.has(clean)) {
+        variantIdByImageUrl.set(clean, vId);
+      }
+    }
+  }
+
+  // Sync primary + gallery + fallback images cleanly, linking variant_id when known
   await db.delete(itemImages).where(eq(itemImages.itemId, draft.itemId));
   for (const img of draft.images) {
     await db.insert(itemImages).values({
       id: `${draft.itemId}-img-${img.sortOrder}`,
       itemId: draft.itemId,
+      variantId: variantIdByImageUrl.get(img.url) ?? null,
       url: img.url,
       altText: img.altText,
       sortOrder: img.sortOrder,
@@ -275,7 +306,7 @@ export async function promoteSourceRecord(sourceRecordId: string) {
     });
   }
 
-  // Upsert default variant with barcode / UPC / EAN / ACN / SKU when provided
+  // Upsert default variant with barcode / UPC / EAN / ACN / SKU / external IDs when provided
   if (draft.skuOrBarcode || draft.identifiers.length > 0) {
     const variantId = `${draft.itemId}-default`;
     await db

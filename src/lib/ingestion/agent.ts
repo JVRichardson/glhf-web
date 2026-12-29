@@ -5,7 +5,7 @@ import { runIngestionChannel, type RunChannelSummary } from '@/lib/ingestion/run
 export type AgentProvider = 'gemini' | 'openai';
 
 export const plannedQuerySchema = z.object({
-  channel: z.enum(['wikidata', 'igdb', 'tmdb', 'ebay-au']),
+  channel: z.enum(['wikidata', 'wikipedia', 'igdb', 'thegamesdb', 'tmdb', 'ebay-au']),
   query: z.string().trim().min(1).max(160).optional(),
   franchiseSlug: z.string().trim().min(1).max(120).optional(),
   limit: z.coerce.number().int().min(1).max(10).default(3),
@@ -80,9 +80,11 @@ export function buildPlannerPrompt(
     '',
     `Available READY channels right now: ${options.readyChannels.join(', ') || 'none'}.`,
     'Channel capabilities:',
-    '- igdb: video games, arcade games, cover art (requires "query")',
-    '- tmdb: movies & TV, HD posters (requires "query")',
-    '- wikidata: CC0 cross-category reference metadata (optional "franchiseSlug": alien-vs-predator, alien, predator, star-wars, batman, terminator, street-fighter)',
+    '- igdb: video games, arcade games, regional platform variants, cover art (requires "query")',
+    '- thegamesdb: retro video games, platform-specific front/back box art & variants (requires "query")',
+    '- tmdb: movies & TV series, AU release dates/certifications, HD posters & backdrops (requires "query")',
+    '- wikidata: CC0 cross-category reference metadata & IMDb/Wikipedia links (optional "franchiseSlug": alien-vs-predator, alien, predator, star-wars, batman, terminator, street-fighter)',
+    '- wikipedia: CC BY-SA 4.0 encyclopaedic summaries, Wikidata QIDs, & edition context (requires "query")',
     '- ebay-au: active AU asking listings & product photos only (requires "query"; NEVER for completed sales)',
     '',
     `Output strictly valid JSON matching this schema (at most ${options.maxQueries} queries, only using READY channels):`,
@@ -101,39 +103,51 @@ async function callGemini(prompt: string): Promise<string> {
   const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
   const model = process.env.AI_AGENT_MODEL?.trim() || 'gemini-3.1-flash-lite';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const maxAttempts = 3;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    signal: AbortSignal.timeout(30_000),
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
-    }),
-  });
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
 
-  if (!response.ok) {
+    if (response.ok) {
+      const data = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        throw new Error('Gemini API returned an empty response.');
+      }
+      return text;
+    }
+
     const errBody = (await response.json().catch(() => null)) as {
       error?: { message?: string };
     } | null;
     const detail = errBody?.error?.message ? ` ${errBody.error.message}` : '';
+
+    if ((response.status === 429 || response.status === 503) && attempt < maxAttempts) {
+      const delayMs = attempt * 1500;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      continue;
+    }
+
     throw new Error(`Gemini API request failed (HTTP ${response.status}).${detail}`);
   }
 
-  const data = (await response.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    throw new Error('Gemini API returned an empty response.');
-  }
-  return text;
+  throw new Error('Gemini API request failed after retries.');
 }
 
 async function callOpenAi(prompt: string): Promise<string> {
@@ -171,6 +185,15 @@ async function callOpenAi(prompt: string): Promise<string> {
   return text;
 }
 
+export async function callStructuredLlm(
+  prompt: string,
+  preferredProvider?: string
+): Promise<{ provider: AgentProvider; rawText: string }> {
+  const provider = resolveAgentProvider(preferredProvider);
+  const rawText = provider === 'gemini' ? await callGemini(prompt) : await callOpenAi(prompt);
+  return { provider, rawText };
+}
+
 export async function generateDiscoveryPlan(
   userPrompt: string,
   options: { provider?: string; maxQueries?: number } = {}
@@ -184,9 +207,8 @@ export async function generateDiscoveryPlan(
     throw new Error('No external API ingestion channels are ready.');
   }
 
-  const provider = resolveAgentProvider(options.provider);
   const prompt = buildPlannerPrompt(userPrompt, { readyChannels, maxQueries });
-  const rawText = provider === 'gemini' ? await callGemini(prompt) : await callOpenAi(prompt);
+  const { provider, rawText } = await callStructuredLlm(prompt, options.provider);
 
   const parsed = discoveryPlanSchema.parse(extractJsonObject(rawText));
   return {

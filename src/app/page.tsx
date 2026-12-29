@@ -19,8 +19,7 @@ import SmartToyIcon from '@mui/icons-material/SmartToy';
 import MovieFilterIcon from '@mui/icons-material/MovieFilter';
 import MemoryIcon from '@mui/icons-material/Memory';
 import BoltIcon from '@mui/icons-material/Bolt';
-import { discoveryService } from '@/services/search/discoveryService';
-import { dashboardService } from '@/services/dashboard/dashboardService';
+import { getCachedCatalogueStats, getCachedFeaturedItems } from '@/lib/cache/catalogueCache';
 import ItemCard from '@/components/catalogue/ItemCard';
 import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 import { formatCurrency } from '@/utils/formatters';
@@ -28,15 +27,30 @@ import { formatCurrency } from '@/utils/formatters';
 const POPULAR_SEARCHES = ['Alien vs. Predator', 'Street Fighter', 'Star Wars', 'Batman', 'Terminator'];
 
 async function HomePageContent() {
-  const [featuredItems, summary] = await Promise.all([
-    discoveryService.searchItems(),
-    dashboardService.getDashboardSummary(),
+  const [featuredItems, stats] = await Promise.all([
+    getCachedFeaturedItems(5),
+    getCachedCatalogueStats(),
   ]);
+
+  const hasMixedSources = stats.verifiedItems > 0 && stats.mockItems > 0;
+  const isAllMock = stats.verifiedItems === 0 && stats.mockItems > 0;
 
   return (
     <>
-      <Alert severity="info" variant="outlined" sx={{ mb: 3 }}>
-        <strong>Phase 1–4 Preview:</strong> All catalogue records, Australian retailer listings, and AUD market valuations shown below are clearly marked mock data.
+      <Alert severity={isAllMock ? 'info' : 'success'} variant="outlined" sx={{ mb: 3 }}>
+        {hasMixedSources ? (
+          <>
+            <strong>Live Hybrid Archive:</strong> Tracking <strong>{stats.verifiedItems} verified live</strong> records (IGDB, TMDB, Wikidata) alongside <strong>{stats.mockItems} mock preview</strong> entries. Every item and price clearly indicates its source.
+          </>
+        ) : isAllMock ? (
+          <>
+            <strong>Mock Preview Mode:</strong> All {stats.totalItems} catalogue records and AUD valuations shown below are marked mock seed data.
+          </>
+        ) : (
+          <>
+            <strong>Verified Live Archive:</strong> Tracking <strong>{stats.verifiedItems} verified live</strong> collectibles across {stats.totalFranchises} franchise hubs.
+          </>
+        )}
       </Alert>
 
       {/* Top Bento Row: 8-Col Hero Search + 4-Col Market Telemetry */}
@@ -133,7 +147,7 @@ async function HomePageContent() {
                   TRACKED MEDIAN INDEX
                 </Typography>
                 <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: 'monospace', color: 'primary.main' }}>
-                  {formatCurrency(summary.totalEstimatedCatalogueMedianAUD, 'AUD')}
+                  {formatCurrency(stats.totalEstimatedCatalogueMedianAUD, 'AUD')}
                 </Typography>
               </Box>
 
@@ -141,7 +155,7 @@ async function HomePageContent() {
                 <Grid size={4}>
                   <Paper variant="outlined" sx={{ p: 1.25, textAlign: 'center' }}>
                     <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
-                      {summary.totalItems}
+                      {stats.totalItems}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
                       ITEMS
@@ -151,7 +165,7 @@ async function HomePageContent() {
                 <Grid size={4}>
                   <Paper variant="outlined" sx={{ p: 1.25, textAlign: 'center' }}>
                     <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
-                      {summary.totalFranchises}
+                      {stats.totalFranchises}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
                       HUBS
@@ -161,7 +175,7 @@ async function HomePageContent() {
                 <Grid size={4}>
                   <Paper variant="outlined" sx={{ p: 1.25, textAlign: 'center' }}>
                     <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
-                      {summary.totalActiveListings}
+                      {stats.totalActiveListings}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
                       LISTINGS
@@ -282,17 +296,17 @@ async function HomePageContent() {
       {/* Featured Cross-Category Bento Showcase */}
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
         <Typography variant="h5" component="h2" sx={{ fontWeight: 700 }}>
-          Featured Cross-Category Catalogue ({featuredItems.length})
+          Featured Cross-Category Catalogue ({stats.totalItems})
         </Typography>
-        <Link href="/franchises" style={{ textDecoration: 'none' }}>
+        <Link href="/search" style={{ textDecoration: 'none' }}>
           <Button size="small" variant="text">
-            Browse All Franchises →
+            Browse Full Catalogue →
           </Button>
         </Link>
       </Stack>
 
       <Grid container spacing={3}>
-        {featuredItems.slice(0, 5).map((item, idx) => (
+        {featuredItems.map((item, idx) => (
           <Grid key={item.id} size={{ xs: 12, sm: 6, md: idx === 0 ? 8 : 4 }}>
             <ItemCard item={item} relationBadge={idx === 0 ? 'Featured Spotlight' : undefined} />
           </Grid>

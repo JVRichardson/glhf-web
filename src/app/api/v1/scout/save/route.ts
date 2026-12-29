@@ -1,10 +1,17 @@
 import { connection, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { apiError, handleRouteError, ok } from '@/lib/api/http';
+import { revalidateCatalogueTags } from '@/lib/cache/revalidate';
 import { ingestRecordSchema } from '@/lib/ingestion/schemas';
 import { promoteSourceRecord, stageSourceRecords } from '@/services/ingestion/ingestionService';
 
-const ALLOWED_REFERENCE_SOURCES = new Set(['IGDB', 'TMDB', 'Wikidata']);
+const ALLOWED_REFERENCE_SOURCES = new Set([
+  'IGDB',
+  'TMDB',
+  'Wikidata',
+  'Wikipedia',
+  'TheGamesDB',
+]);
 
 const saveScoutItemSchema = z.object({
   record: ingestRecordSchema,
@@ -59,6 +66,14 @@ export async function POST(request: NextRequest) {
         `Record could not be promoted (${promoted.status}).`
       );
     }
+
+    revalidateCatalogueTags([
+      'catalogue',
+      'catalogue-items',
+      'catalogue-filters',
+      'catalogue-stats',
+      `item-${promoted.slug}`,
+    ]);
 
     return ok(promoted, { status: 201 });
   } catch (err) {

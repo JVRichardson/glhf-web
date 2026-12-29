@@ -12,6 +12,9 @@ import type {
 
 export type DataSource = 'mock' | 'postgres';
 
+export type ItemSortOption = 'relevance' | 'name_asc' | 'year_desc' | 'year_asc' | 'newest';
+export type ItemSourceFilter = 'all' | 'verified' | 'mock';
+
 export interface ItemSearchParams {
   query?: string;
   category?: CategorySlug | 'all';
@@ -19,8 +22,20 @@ export interface ItemSearchParams {
   manufacturerId?: string;
   yearFrom?: number;
   yearTo?: number;
+  sourceFilter?: ItemSourceFilter;
+  sort?: ItemSortOption;
   limit?: number;
   offset?: number;
+}
+
+export interface CatalogueStats {
+  totalItems: number;
+  verifiedItems: number;
+  mockItems: number;
+  totalFranchises: number;
+  totalActiveListings: number;
+  totalTrackedRetailers: number;
+  totalEstimatedCatalogueMedianAUD: number;
 }
 
 export interface PaginatedResult<T> {
@@ -45,6 +60,14 @@ export interface CollectiblesRepository {
   getAllListings(): Promise<ProductListing[]>;
   getAllCompletedSales(): Promise<CompletedSaleRecord[]>;
   getAllMarketEstimates(): Promise<MarketValueEstimate[]>;
+
+  getItemIdentifiers(): Promise<Array<{ id: string; slug: string }>>;
+  getCatalogueStats(): Promise<CatalogueStats>;
+  searchFranchisesByName(query: string, limit?: number): Promise<Franchise[]>;
+  getFranchisesByIds(ids: string[]): Promise<Franchise[]>;
+  getCharactersByIds(ids: string[]): Promise<Character[]>;
+  getManufacturerById(id: string): Promise<Manufacturer | null>;
+  getRetailersByIds(ids: string[]): Promise<Retailer[]>;
 
   getItemBySlug(slug: string): Promise<CollectibleItem | null>;
   getItemsByIds(ids: string[]): Promise<CollectibleItem[]>;

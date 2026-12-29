@@ -21,11 +21,18 @@ export const paginationSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
 });
 
+export const itemSourceFilterSchema = z.enum(['all', 'verified', 'mock']);
+export const itemSortSchema = z.enum(['relevance', 'name_asc', 'year_desc', 'year_asc', 'newest']);
+
 export const searchQuerySchema = paginationSchema.extend({
   q: z.string().trim().max(200).optional(),
   category: categoryFilterSchema.optional(),
   franchise: z.string().trim().max(120).optional(),
   manufacturer: z.string().trim().max(120).optional(),
+  yearFrom: z.coerce.number().int().min(1900).max(2100).optional(),
+  yearTo: z.coerce.number().int().min(1900).max(2100).optional(),
+  source: itemSourceFilterSchema.optional(),
+  sort: itemSortSchema.optional(),
 });
 
 export const itemsQuerySchema = paginationSchema.extend({
@@ -35,6 +42,8 @@ export const itemsQuerySchema = paginationSchema.extend({
   manufacturerId: z.string().trim().max(120).optional(),
   yearFrom: z.coerce.number().int().min(1900).max(2100).optional(),
   yearTo: z.coerce.number().int().min(1900).max(2100).optional(),
+  source: itemSourceFilterSchema.optional(),
+  sort: itemSortSchema.optional(),
 });
 
 export const itemListingsQuerySchema = z.object({

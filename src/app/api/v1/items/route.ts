@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
       manufacturerId: parsed.manufacturerId,
       yearFrom: parsed.yearFrom,
       yearTo: parsed.yearTo,
+      sourceFilter: parsed.source,
+      sort: parsed.sort,
       limit: parsed.pageSize,
       offset,
     });

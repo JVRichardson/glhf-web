@@ -18,14 +18,19 @@ import {
   Divider,
   Box,
 } from '@mui/material';
-import { discoveryService } from '@/services/search/discoveryService';
+import { getCachedItemDetail } from '@/lib/cache/catalogueCache';
 import ItemCard from '@/components/catalogue/ItemCard';
+import ItemImageGallery from '@/components/catalogue/ItemImageGallery';
 import { DetailHeaderSkeleton } from '@/components/common/SkeletonLoaders';
 import { MarketRangeGauge, SalesPriceSparkline } from '@/components/marketplace/PriceVisuals';
 import CollectionActionButtons from '@/components/common/CollectionActionButtons';
-import CollectibleImage from '@/components/common/CollectibleImage';
 import ItemListingsPanel from '@/components/marketplace/ItemListingsPanel';
-import { CATEGORY_LABELS, formatCurrency } from '@/utils/formatters';
+import {
+  CATEGORY_LABELS,
+  formatAttributeLabel,
+  formatAttributeValue,
+  formatCurrency,
+} from '@/utils/formatters';
 
 interface ItemDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -33,13 +38,19 @@ interface ItemDetailPageProps {
 
 async function ItemDetailContent({ params }: ItemDetailPageProps) {
   const { slug } = await params;
-  const bundle = await discoveryService.getItemDetailBySlug(slug);
+  const bundle = await getCachedItemDetail(slug);
 
   if (!bundle) {
     notFound();
   }
 
   const { item, franchises, characters, manufacturer, relatedItems, listings, completedSales, marketEstimate } = bundle;
+
+  const hasMockPricing =
+    Boolean(marketEstimate?.isMockData) ||
+    listings.some((entry) => entry.listing.isMockData) ||
+    completedSales.some((sale) => sale.isMockData);
+  const pricingBadgeLabel = hasMockPricing ? 'Includes Mock Data' : 'Verified Market Records';
 
   const lowestAskingPrice =
     listings.length > 0
@@ -58,14 +69,11 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
               bgcolor: 'background.default',
             }}
           >
-            <CollectibleImage
-              src={item.images[0]}
-              fallbackSrc={item.images[1]}
+            <ItemImageGallery
+              images={item.images}
+              imageMedia={item.imageMedia}
+              variants={item.variants}
               alt={item.name}
-              aspectRatio={{ xs: '4 / 3', sm: '3 / 4' }}
-              height={{ sm: '100%' }}
-              fit="contain"
-              priority
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 7, md: 8 }}>
@@ -112,7 +120,7 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
                     <Typography variant="body2"><strong>Region:</strong> {item.region}</Typography>
                     {Object.entries(item.categoryAttributes).map(([key, value]) => (
                       <Typography key={key} variant="body2">
-                        <strong>{key}:</strong> {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                        <strong>{formatAttributeLabel(key)}:</strong> {formatAttributeValue(value)}
                       </Typography>
                     ))}
                   </Stack>
@@ -151,9 +159,20 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
                             bgcolor: 'rgba(148, 163, 184, 0.04)',
                           }}
                         >
-                          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
-                            {variant.variantName} · {variant.region}
-                          </Typography>
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                            <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                              {variant.variantName} · {variant.region}
+                            </Typography>
+                            {variant.imageUrl && (
+                              <Chip
+                                label="Dedicated Art"
+                                size="small"
+                                color="secondary"
+                                variant="outlined"
+                                sx={{ height: 18, fontSize: '0.62rem' }}
+                              />
+                            )}
+                          </Stack>
                           <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
                             {variant.skuOrBarcode && (
                               <Chip
@@ -192,9 +211,22 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
         </Grid>
       </Paper>
 
-      <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600 }}>
-        Marketplace &amp; Valuation (AUD · Mock Data)
-      </Typography>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{ alignItems: { sm: 'center' }, mb: 0.5 }}
+      >
+        <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>
+          Marketplace &amp; Valuation (AUD)
+        </Typography>
+        <Chip
+          label={pricingBadgeLabel}
+          size="small"
+          color={hasMockPricing ? 'warning' : 'success'}
+          variant="outlined"
+          sx={{ width: 'fit-content' }}
+        />
+      </Stack>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
         Asking prices, confirmed completed sales, and estimated market values are tracked separately.
       </Typography>
@@ -225,7 +257,7 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
                     {formatCurrency(tier.estimatedMedian, marketEstimate.currency)}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                    {tier.completenessNote} · {tier.sampleCount} mock comps
+                    {tier.completenessNote} · {tier.sampleCount} {marketEstimate.isMockData ? 'mock comps' : 'verified comps'}
                   </Typography>
                 </Box>
               </Grid>
@@ -255,7 +287,7 @@ async function ItemDetailContent({ params }: ItemDetailPageProps) {
                 />
 
                 <Typography variant="caption" color="text.secondary">
-                  Baseline: {marketEstimate.condition} ({marketEstimate.completeness}) · Based on {marketEstimate.comparableSalesCount} mock sales
+                  Baseline: {marketEstimate.condition} ({marketEstimate.completeness}) · Based on {marketEstimate.comparableSalesCount} {marketEstimate.isMockData ? 'mock sales' : 'verified sales'}
                   {lowestAskingPrice !== undefined && ` · Dot indicates lowest active base ask (${formatCurrency(lowestAskingPrice)})`}
                 </Typography>
               </Stack>

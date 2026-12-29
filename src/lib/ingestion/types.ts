@@ -1,7 +1,14 @@
 import type { IngestRecordInput } from '@/lib/ingestion/schemas';
 import type { CategorySlug } from '@/types/collectibles';
 
-export type ChannelId = 'wikidata' | 'igdb' | 'tmdb' | 'ebay-au' | 'csv';
+export type ChannelId =
+  | 'wikidata'
+  | 'wikipedia'
+  | 'igdb'
+  | 'thegamesdb'
+  | 'tmdb'
+  | 'ebay-au'
+  | 'csv';
 
 export type ChannelDataKind = 'reference' | 'listings' | 'sales' | 'mixed';
 

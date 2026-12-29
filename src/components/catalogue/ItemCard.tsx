@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import {
   Card,
@@ -42,8 +42,24 @@ export default function ItemCard({ item, relationBadge }: ItemCardProps) {
   const theme = useTheme();
   const { accent, Icon } = CATEGORY_VISUALS[item.category];
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+  const [tiltEnabled, setTiltEnabled] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setTiltEnabled(finePointer.matches && !reducedMotion.matches);
+    update();
+    finePointer.addEventListener('change', update);
+    reducedMotion.addEventListener('change', update);
+    return () => {
+      finePointer.removeEventListener('change', update);
+      reducedMotion.removeEventListener('change', update);
+    };
+  }, []);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (!tiltEnabled) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
@@ -57,6 +73,7 @@ export default function ItemCard({ item, relationBadge }: ItemCardProps) {
   };
 
   const handleMouseLeave = () => {
+    if (!tilt.active) return;
     setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
   };
 
@@ -125,6 +142,13 @@ export default function ItemCard({ item, relationBadge }: ItemCardProps) {
           <Stack direction="row" spacing={0.75} sx={{ mb: 1.25, flexWrap: 'wrap', gap: 0.5 }}>
             <Chip label={item.subcategory} size="small" variant="outlined" />
             {relationBadge && <Chip label={relationBadge} size="small" color="secondary" />}
+            <Chip
+              label={item.isMockData ? 'Mock' : item.sourceInfo.sourceName}
+              size="small"
+              color={item.isMockData ? 'warning' : 'success'}
+              variant="outlined"
+              sx={{ fontSize: '0.68rem', height: 22 }}
+            />
           </Stack>
 
           <Typography variant="h6" component="h2" gutterBottom sx={{ fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.35 }}>
@@ -170,6 +194,11 @@ export default function ItemCard({ item, relationBadge }: ItemCardProps) {
               transition: 'background-color 0.15s ease',
               '&:hover': {
                 bgcolor: 'action.hover',
+              },
+              '&:focus-visible': {
+                outline: '2px solid',
+                outlineColor: 'primary.main',
+                outlineOffset: 2,
               },
             }}
           >

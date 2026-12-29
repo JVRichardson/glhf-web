@@ -1,4 +1,5 @@
 import { collectiblesRepository } from '@/data/repositories/collectiblesRepository';
+import type { ItemSortOption, ItemSourceFilter } from '@/data/repositories/types';
 import type {
   CategorySlug,
   CollectibleItem,
@@ -16,6 +17,10 @@ export interface SearchFilters {
   category?: CategorySlug | 'all';
   franchiseId?: string;
   manufacturerId?: string;
+  yearFrom?: number;
+  yearTo?: number;
+  sourceFilter?: ItemSourceFilter;
+  sort?: ItemSortOption;
 }
 
 export interface ItemDetailBundle {
@@ -36,9 +41,21 @@ export const discoveryService = {
   },
 
   async searchItemsPaginated(
-    filters: SearchFilters & { yearFrom?: number; yearTo?: number; limit?: number; offset?: number } = {}
+    filters: SearchFilters & { limit?: number; offset?: number } = {}
   ) {
     return collectiblesRepository.searchItems(filters);
+  },
+
+  async searchFranchisesByName(query: string, limit = 5): Promise<Franchise[]> {
+    return collectiblesRepository.searchFranchisesByName(query, limit);
+  },
+
+  async getCatalogueStats() {
+    return collectiblesRepository.getCatalogueStats();
+  },
+
+  async getItemIdentifiers() {
+    return collectiblesRepository.getItemIdentifiers();
   },
 
   async getItemDetailBySlug(slug: string): Promise<ItemDetailBundle | null> {
@@ -46,35 +63,47 @@ export const discoveryService = {
     if (!item) return null;
 
     const relatedIds = item.relationships.map((rel) => rel.targetItemId);
-    const [franchises, characters, manufacturers, retailers, relatedTargets, listings, sales, estimate] =
-      await Promise.all([
-        collectiblesRepository.getAllFranchises(),
-        collectiblesRepository.getAllCharacters(),
-        collectiblesRepository.getAllManufacturers(),
-        collectiblesRepository.getAllRetailers(),
-        collectiblesRepository.getItemsByIds(relatedIds),
-        collectiblesRepository.getListingsByItemId(item.id),
-        collectiblesRepository.getCompletedSalesByItemId(item.id),
-        collectiblesRepository.getMarketEstimateByItemId(item.id),
-      ]);
+    const [
+      franchises,
+      characters,
+      manufacturer,
+      relatedTargets,
+      listings,
+      sales,
+      estimate,
+    ] = await Promise.all([
+      collectiblesRepository.getFranchisesByIds(item.franchiseIds),
+      collectiblesRepository.getCharactersByIds(item.characterIds),
+      collectiblesRepository.getManufacturerById(item.manufacturerId),
+      collectiblesRepository.getItemsByIds(relatedIds),
+      collectiblesRepository.getListingsByItemId(item.id),
+      collectiblesRepository.getCompletedSalesByItemId(item.id),
+      collectiblesRepository.getMarketEstimateByItemId(item.id),
+    ]);
+
+    const retailerIds = Array.from(new Set(listings.map((l) => l.retailerId)));
+    const retailers =
+      retailerIds.length > 0 ? await collectiblesRepository.getRetailersByIds(retailerIds) : [];
+    const retailerById = new Map(retailers.map((r) => [r.id, r]));
+    const relatedById = new Map(relatedTargets.map((i) => [i.id, i]));
 
     const relatedItems = item.relationships
       .map((rel) => {
-        const target = relatedTargets.find((i) => i.id === rel.targetItemId);
+        const target = relatedById.get(rel.targetItemId);
         return target ? { item: target, relationLabel: rel.label ?? rel.type } : null;
       })
       .filter((entry): entry is { item: CollectibleItem; relationLabel: string } => entry !== null);
 
     const itemListings = listings.map((listing) => ({
       listing,
-      retailer: retailers.find((r) => r.id === listing.retailerId),
+      retailer: retailerById.get(listing.retailerId),
     }));
 
     return {
       item,
-      franchises: franchises.filter((f) => item.franchiseIds.includes(f.id)),
-      characters: characters.filter((c) => item.characterIds.includes(c.id)),
-      manufacturer: manufacturers.find((m) => m.id === item.manufacturerId),
+      franchises,
+      characters,
+      manufacturer: manufacturer ?? undefined,
       relatedItems,
       listings: itemListings,
       completedSales: sales,

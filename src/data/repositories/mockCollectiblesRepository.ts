@@ -12,6 +12,7 @@ import type {
   Retailer,
 } from '@/types/collectibles';
 import type {
+  CatalogueStats,
   CollectiblesRepository,
   ItemSearchParams,
   PaginatedResult,
@@ -25,6 +26,16 @@ const retailers = entitiesData.retailers as Retailer[];
 const listings = marketplaceData.listings as ProductListing[];
 const completedSales = marketplaceData.completedSales as CompletedSaleRecord[];
 const marketEstimates = marketplaceData.marketEstimates as MarketValueEstimate[];
+
+function scoreItemRelevance(item: CollectibleItem, q: string): number {
+  const name = item.name.toLowerCase();
+  if (name === q) return 100;
+  if (name.startsWith(q)) return 80;
+  if (name.includes(q)) return 60;
+  if (item.subcategory.toLowerCase().includes(q)) return 40;
+  if (item.description.toLowerCase().includes(q)) return 25;
+  return 10;
+}
 
 export const mockCollectiblesRepository: CollectiblesRepository = {
   async getAllItems(): Promise<CollectibleItem[]> {
@@ -57,6 +68,57 @@ export const mockCollectiblesRepository: CollectiblesRepository = {
 
   async getAllMarketEstimates(): Promise<MarketValueEstimate[]> {
     return marketEstimates;
+  },
+
+  async getItemIdentifiers(): Promise<Array<{ id: string; slug: string }>> {
+    return items.map((item) => ({ id: item.id, slug: item.slug }));
+  },
+
+  async getCatalogueStats(): Promise<CatalogueStats> {
+    const verifiedItems = items.filter((item) => !item.isMockData).length;
+    const mockItems = items.length - verifiedItems;
+    const totalEstimatedCatalogueMedianAUD = marketEstimates.reduce(
+      (sum, est) => sum + est.estimatedMedian,
+      0
+    );
+
+    return {
+      totalItems: items.length,
+      verifiedItems,
+      mockItems,
+      totalFranchises: franchises.length,
+      totalActiveListings: listings.length,
+      totalTrackedRetailers: retailers.length,
+      totalEstimatedCatalogueMedianAUD,
+    };
+  },
+
+  async searchFranchisesByName(query: string, limit = 5): Promise<Franchise[]> {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return franchises.filter((f) => f.name.toLowerCase().includes(q)).slice(0, limit);
+  },
+
+  async getFranchisesByIds(ids: string[]): Promise<Franchise[]> {
+    if (ids.length === 0) return [];
+    const idSet = new Set(ids);
+    return franchises.filter((f) => idSet.has(f.id));
+  },
+
+  async getCharactersByIds(ids: string[]): Promise<Character[]> {
+    if (ids.length === 0) return [];
+    const idSet = new Set(ids);
+    return characters.filter((c) => idSet.has(c.id));
+  },
+
+  async getManufacturerById(id: string): Promise<Manufacturer | null> {
+    return manufacturers.find((m) => m.id === id) ?? null;
+  },
+
+  async getRetailersByIds(ids: string[]): Promise<Retailer[]> {
+    if (ids.length === 0) return [];
+    const idSet = new Set(ids);
+    return retailers.filter((r) => idSet.has(r.id));
   },
 
   async getItemBySlug(slug: string): Promise<CollectibleItem | null> {
@@ -112,6 +174,12 @@ export const mockCollectiblesRepository: CollectiblesRepository = {
       if (params.yearTo !== undefined && item.releaseYear > params.yearTo) {
         return false;
       }
+      if (params.sourceFilter === 'verified' && item.isMockData) {
+        return false;
+      }
+      if (params.sourceFilter === 'mock' && !item.isMockData) {
+        return false;
+      }
       if (!q) return true;
 
       const itemFranchises = franchises
@@ -141,10 +209,21 @@ export const mockCollectiblesRepository: CollectiblesRepository = {
       );
     });
 
-    const total = filtered.length;
+    const sort = params.sort ?? (q ? 'relevance' : 'name_asc');
+    const sorted = [...filtered].sort((a, b) => {
+      if (sort === 'year_desc') return b.releaseYear - a.releaseYear || a.name.localeCompare(b.name);
+      if (sort === 'year_asc') return a.releaseYear - b.releaseYear || a.name.localeCompare(b.name);
+      if (sort === 'newest') return b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name);
+      if (sort === 'relevance' && q) {
+        return scoreItemRelevance(b, q) - scoreItemRelevance(a, q) || a.name.localeCompare(b.name);
+      }
+      return a.name.localeCompare(b.name);
+    });
+
+    const total = sorted.length;
     const offset = params.offset ?? 0;
     const sliced =
-      params.limit !== undefined ? filtered.slice(offset, offset + params.limit) : filtered.slice(offset);
+      params.limit !== undefined ? sorted.slice(offset, offset + params.limit) : sorted.slice(offset);
 
     return { items: sliced, total };
   },
